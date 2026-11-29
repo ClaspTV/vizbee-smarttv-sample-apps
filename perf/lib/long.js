@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { INTERVAL_MS, MARKER_TIMEOUT_MS, MEM_WINDOW_MS } from './constants.js';
 import { p95 } from './report.js';
-import { verifyRuntime } from './variant.js';
+import { verifyRuntime, verifyMux } from './variant.js';
 
 /**
  * Long run: one served build per case, a long home page, then several long
@@ -323,6 +323,7 @@ export async function runLongCase({ dev, url, case_, o, log, writeSample, onProg
       writeSample({ case: case_.key, phase: `play-${n}`, video, ...s }),
     );
     const vq = await captureVideoQuality(cdp);
+    if (n === 1) await verifyMux(cdp, Boolean(case_.mux));
 
     /** @type {PhaseResult | null} */
     let after = null;

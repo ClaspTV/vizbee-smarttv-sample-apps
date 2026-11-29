@@ -84,7 +84,7 @@ export function buildVariant({
     const src = fs.readFileSync(html, 'utf8');
     if (!src.includes('__legacyPolyfills')) fs.writeFileSync(html, src.replace('<head>', `<head>${LEGACY_POLYFILLS}`));
   }
-  verifyBundle(abs, withVizbee);
+  verifyBundle(abs, withVizbee, mux);
   return abs;
 }
 
