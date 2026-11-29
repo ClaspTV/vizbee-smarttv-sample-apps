@@ -1,162 +1,90 @@
-# Vizbee SDK — builds & variants
+# Vizbee SDK integration
 
-How the sample loads the Vizbee SDK on each platform, and how to switch
-between the **full / light** SDK, the **ES5 / ES6** target, and the
-**dev / qa / prod** environment at runtime.
+The app integrates the Vizbee Continuity SDK one way only: the **npm package
+`@vizbeetv/sdk` in elementless mode**. There are no script-tag builds, no element
+mode, no dev/qa/prod origin switch and no build-switching redirect.
 
-For the integration seam itself (the `VizbeeService` methods pages call), see
-[features.md → Vizbee SDK seam](features.md#vizbee-sdk-seam). This doc is about
-*which SDK build gets loaded and from where*.
-
----
-
-## How the SDK is loaded
-
-The SDK is **not** an npm dependency. At boot, [`VizbeeService`](../src/services/vizbee/VizbeeService.ts)
-injects a `<script>` tag for the right SDK URL, waits for `window.vizbee`, then
-starts continuity. The URL is composed from three inputs:
-
-```
-sdkEnv flag (dev / qa / prod)          → origin host
-   ╳
-platform (tizen / webos / viziosmartcast / xbox)
-   ╳
-vizbeeSdk flag (full-es5 | full-es6 | light-es5 | light-es6)  → path
-   ↓
-resolveSdkUrl() → one SDK URL → injected <script>
-```
-
-`desktop` loads no SDK — [`App.ts`](../src/app/App.ts) gates `vizbee.init()` off
-when running in the browser.
-
-> The script is injected **once, at launch**. Changing the build at runtime
-> therefore requires a reload — see [Switching builds](#switching-builds).
-
-## The three axes
-
-| Axis | Values | Meaning |
+| Platform | Bundled build | Notes |
 |---|---|---|
-| **Build** | `full` / `light` | `full` = the complete monolithic v7 SDK (one file serves both ES targets). `light` = the slimmer Vizbee-TV continuity build (the `@vizbeetv/sdk` per-platform bundle), split per target. |
-| **Target** | `es5` / `es6` | JavaScript language target. `es5` for older TV engines (Chromium ~53–63: webOS 4, Tizen 4–5, older Vizio). `es6` for newer engines. |
-| **Env** | `dev` / `qa` / `prod` | Which **origin host** the SDK loads from. dev/qa = the S3 origin buckets; prod = the public CDN. Orthogonal to build/target — it only swaps the host, not the path. |
+| Samsung Tizen | `@vizbeetv/sdk/samsung-el/<es>` | `$WEBAPIS/webapis/webapis.js` injected by `vite.config.ts` |
+| LG webOS | `@vizbeetv/sdk/lg-el/<es>` | `webOSTV.js` injected by `vite.config.ts` |
+| Xbox | `@vizbeetv/sdk/xbox-el/<es>` | WebView2 shell attaches `Vizbee.Xbox.WebView2Bridge` |
+| Vizio SmartCast | `@vizbeetv/sdk/vizio-el/<es>` | companion lib injected by `vite.config.ts`; the SDK waits for it |
+| Fire TV, desktop | none | Fire TV uses the native bridge (`platforms/firetv`); desktop is local dev |
 
-The first two combine into the `vizbeeSdk` flag's four values (`full-es5`,
-`full-es6`, `light-es5`, `light-es6`, **default `light-es5`**); the env is a
-separate `sdkEnv` flag (**default `dev`**).
+`<es>` is `es5` (default) or `es6`, chosen at build time with `VIZBEE_ES`.
 
-| Env | Origin |
+## How the build picks the SDK
+
+`vite.config.ts` → `resolveVizbeeSdk()` aliases the module id `vizbee-sdk` to exactly
+one entry:
+
+- `@vizbeetv/sdk/<plat>-el/<VIZBEE_ES>` for the build mode;
+- `VIZBEE_SDK_NPM_PACKAGE` pins it exactly (the perf harness uses this); a package
+  that is not the mode's elementless build fails the build;
+- `PERF_SDK_DIR=<SDK repo>/dist/npm` swaps in a local SDK build, on every platform;
+- `VZB_ENABLED=false` (perf "without Vizbee"), desktop and Fire TV get
+  `src/services/vizbee/sdk.stub.ts`, so no SDK code is bundled.
+- `VZB_ENABLED=false` also swaps `VizbeeService` and `HomeSSOService` for the empty
+  `*.vanilla.ts` stubs (`vanillaServices` plugin), so the vanilla build carries no Vizbee
+  integration code. The stubs implement the real classes' public methods, so `tsc`
+  catches drift.
+
+`__VIZBEE_SDK__` carries the chosen package name (or `''`) into the app.
+
+## Code map
+
+| File | Role |
 |---|---|
-| `dev` | `https://vzb-origin-dev.s3.amazonaws.com` |
-| `qa` | `https://vzb-origin-qa.s3.amazonaws.com` |
-| `prod` | `https://sdk.claspws.tv` |
+| `src/services/vizbee/sdk.ts` | The only SDK import: `loadVizbeeSdk()` lazy-imports `vizbee-sdk` after first paint |
+| `src/services/vizbee/VizbeeService.ts` | `init(appId)`, deeplink handler, `startPlayback()`, `takeStartPosition()`, `sdkVersion()` |
+| `src/services/vizbee/playback.ts` | `attachPlayback()`: builds the `PlayerAdapter` + `VideoInfo`, maps app states to `PlayerState` |
+| `src/types/vizbee-sdk.d.ts` | Types for the `vizbee-sdk` alias |
+| `src/features/player/PlayerPage.ts` | Calls `startPlayback()`, pushes `notifyState()` from `<video>` events, calls `end()` on exit |
 
-> ⚠️ The env switch now applies to **every** build, including `full` — so
-> `full` at `dev`/`qa` resolves to `<origin>/v7/vizbee.js` on the S3 bucket, not
-> the prod CDN. This assumes the monolithic build is mirrored to those buckets;
-> if a given env doesn't host a build, the `<script>` 404s and continuity stays
-> disabled.
+Types come from `@vizbeetv/sdk` with `import type` only. Never import a runtime value
+from `@vizbeetv/sdk` or a subpath outside `sdk.ts`: the root constants module sets
+`window.VizbeeSDK`, and a subpath import bundles and runs that whole SDK.
 
-## Platform support
+## Lifecycle
 
-**Tizen**, **webOS** and **Xbox** expose all four builds. Vizio ships a single
-monolithic build (the `vizbeeSdk` flag does not apply to it, but `sdkEnv` still
-does); desktop loads nothing. All SDK-loading platforms honour `sdkEnv`.
+1. **Init** (`App.ts`, after first paint): `loadVizbeeSdk()`, then
+   `ContinuityContext.getInstance()`, `setDeeplinkHandler()`, `start(appId)`.
+2. **Playback** (`PlayerPage`): `startPlayback(meta, controls)` returns
+   `{ notifyState, end }` straight away. The adapter is attached as soon as the SDK
+   accepts it: `setPlayerAdapterWithVideoInfo` returns `false` until the SDK's platform
+   player is ready, so the session retries every 500 ms (up to 60 s). This covers a
+   deep-link boot, where the player renders before the SDK has loaded. The last state
+   is pushed on attach.
+3. **States**: `loadstart` → loading, `playing` → playing, `pause` → paused,
+   `waiting` → buffering, `ended` → ended, `error` → error. The app never pushes
+   INTERRUPTED; `removePlayerAdapter` does that.
+4. **End**: leaving the player calls `end()` → `removePlayerAdapter`.
+5. **Cast while playing**: the deeplink handler marks a switch, so the old session
+   skips `removePlayerAdapter` and the new session's `setPlayerAdapterWithVideoInfo`
+   replaces it (no extra INTERRUPTED to the phone). The cast's `startTime` is applied
+   on `loadedmetadata`.
+6. **Sender stop**: `stop_implicit` and `stop_reason_before_next_video` are ignored;
+   any other reason exits the player.
 
-| Platform | Variant-selectable? | light path segment |
+## Hosted builds
+
+| Folder | Build | Script |
 |---|---|---|
-| Samsung Tizen | ✅ full/light × ES5/ES6 | `samsung` |
-| LG webOS | ✅ full/light × ES5/ES6 | `lg` |
-| Xbox | ✅ full/light × ES5/ES6 | `xbox` |
-| VizioSmartCast | ❌ single monolithic build | — |
-| Desktop (dev) | — no SDK | gated off in `App.ts` |
+| `<platform>/` | elementless ES5 | `npm run ship:<platform>` |
+| `<platform>-es6/` | elementless ES6 | `npm run ship:<platform>:es6` |
 
-### URL composition
+`<platform>` is `tizen`, `webos`, `xbox`, `viziosmartcast` (scripts use `vizio`).
+The installed TV shells load `<platform>/`, so shipping needs no reinstall. Hosted
+builds carry `PERF_HOOKS=true` for the long perf run.
 
-URLs are **computed** in [`VizbeeService.ts`](../src/services/vizbee/VizbeeService.ts)
-→ `resolveSdkUrl`, from the `sdkEnv` origin (see
-[`sdkEnv.ts`](../src/services/sdkEnv.ts)) plus the `vizbeeSdk` variant and the
-platform's light path segment (`SDK_LIGHT_SEGMENT`):
+## Known SDK gaps (7.9.2) the app works around
 
-```
-full           → <origin>/v7/vizbee.js                  (both ES targets, one file)
-light + es5    → <origin>/<segment>/v7/vizbee.js
-light + es6    → <origin>/<segment>/es6/v7/vizbee.js
-vizio (single) → <origin>/v7/vizbee.js
-```
-
-Worked examples (segment `lg` = webOS):
-
-| Env | Variant | Resolved URL |
-|---|---|---|
-| `dev` | `light-es5` | `https://vzb-origin-dev.s3.amazonaws.com/lg/v7/vizbee.js` |
-| `dev` | `light-es6` | `https://vzb-origin-dev.s3.amazonaws.com/lg/es6/v7/vizbee.js` |
-| `qa` | `light-es5` | `https://vzb-origin-qa.s3.amazonaws.com/lg/v7/vizbee.js` |
-| `prod` | `full-es5` / `full-es6` | `https://sdk.claspws.tv/v7/vizbee.js` |
-| `dev` | `full-es5` | `https://vzb-origin-dev.s3.amazonaws.com/v7/vizbee.js` |
-
-Swap `lg` for `samsung` (Tizen) or `xbox` (Xbox). The default selection
-(`sdkEnv=dev` + `vizbeeSdk=light-es5`) reproduces the previous default URL
-exactly; `sdkEnv=prod` + `full-*` reproduces the previous prod `full`/Vizio URL.
-
-> Xbox `full` is the legacy EdgeHTML/WinRT build; the new WebView2 shell
-> ([platforms/xbox/shell/](../platforms/xbox/shell/)) needs the WebView2-compatible
-> `light` (`@vizbeetv/sdk` xbox) builds — see the WinRT caveat in
-> [the Xbox shell README](../platforms/xbox/shell/README.md).
-
-> The **full** build serves the same URL for ES5 and ES6 (the monolithic bundle
-> handles both targets); only the **light** builds split into separate files.
-
-## Switching builds
-
-Three ways to pick a build, in priority order (highest wins):
-
-1. **URL param (per-launch, QA)** — `?ff_vizbeeSdk=light-es6`,
-   `?ff_sdkEnv=qa`. Overrides the stored value for that load only; not
-   persisted. Invalid values are ignored.
-2. **Settings screen** — the **Vizbee SDK** row offers the four build options
-   and the **Vizbee SDK Env** row offers dev/qa/prod, both as radio groups. The
-   choice is saved to `localStorage` immediately.
-3. **Default** — `light-es5` + `dev`, from `DEFAULT_FLAGS` in
-   [`flags.ts`](../src/services/feature-flags/flags.ts).
-
-### Reload-to-apply
-
-Because the SDK `<script>` is injected once at boot, picking a new build in
-Settings can't hot-swap the running SDK. Selecting an option therefore opens a
-confirmation dialog (**“Reload to apply SDK?”**):
-
-- **Reload now** → `location.reload()`; the app reboots into the new build.
-- **Later** → the choice stays saved and applies on the next launch.
-
-Implemented in [`SettingsPage.ts`](../src/features/settings/SettingsPage.ts)
-(`promptSdkReload`) using the shared [`ConfirmDialog`](../src/components/ConfirmDialog.ts).
-
-### Persistence
-
-The selection lives in `localStorage` under `vsw.flags.v2` and is restored on
-the next launch (per-origin — tied to the hosted URL the TV loads). See
-[features.md → Feature flags](features.md#feature-flags) for the full resolution
-order and storage semantics.
-
-## Where it lives in code
-
-| Concern | Location |
-|---|---|
-| Flag types, defaults, option labels | [`flags.ts`](../src/services/feature-flags/flags.ts) — `FeatureFlags.vizbeeSdk`, `FeatureFlags.sdkEnv`, `DEFAULT_FLAGS`, `FLAG_OPTIONS` |
-| Env → origin mapping | [`sdkEnv.ts`](../src/services/sdkEnv.ts) — `SDK_ORIGIN_BY_ENV`, `sdkOrigin` |
-| URL composition (env ╳ platform ╳ variant) | [`VizbeeService.ts`](../src/services/vizbee/VizbeeService.ts) — `resolveSdkUrl`, `SDK_LIGHT_SEGMENT` |
-| HomeSSO SDK URL (same env axis) | [`HomeSSOService.ts`](../src/services/homesso/HomeSSOService.ts) — `homeSSOUrl` |
-| Settings UI + reload prompt | [`SettingsPage.ts`](../src/features/settings/SettingsPage.ts) — `promptSdkReload` |
-| Persistence + URL overrides | [`FeatureFlagService.ts`](../src/services/feature-flags/FeatureFlagService.ts) |
-
-## Changing a URL or adding a platform's variants
-
-- **Change an env's origin host:** edit `SDK_ORIGIN_BY_ENV` in
-  [`sdkEnv.ts`](../src/services/sdkEnv.ts) — it feeds both the continuity SDK and
-  HomeSSO.
-- **Change the path scheme** (e.g. the `v7` major or the `es6/` segment): edit
-  the template literals in `resolveSdkUrl` in `VizbeeService.ts`.
-- **Give another platform the four variants:** add a `SDK_LIGHT_SEGMENT.<platform>`
-  entry with its light path segment. `resolveSdkUrl` then composes its URLs
-  automatically; no other change is needed. (Vizio is handled as the single
-  monolithic case in `resolveSdkUrl` and has no segment.)
+- Types declare `HTMLAdAdapter` and `PlayerAdapter.updateVideoStatus`, which do not
+  exist at runtime; not used here.
+- `VideoInfo` / `VideoStatus` are typed as interfaces, but the runtime only accepts
+  instances from `vizbee.continuity.messages`; the app always constructs them.
+- Setting an adapter reports PLAYING on the next poll unless a state is pushed; the
+  app pushes its current state on attach.
+- `removePlayerAdapter` always sends INTERRUPTED, including after ENDED.
+- No init-complete callback; hence the attach retry.

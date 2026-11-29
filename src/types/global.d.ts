@@ -45,14 +45,15 @@ declare global {
   // Build-time stamp injected by Vite; shown in Settings → Device.
   const __BUILD_TIME__: string;
 
-  // Bundled Vizbee SDK npm package name (npm builds) or '' (script builds).
-  const __SDK_NPM_PACKAGE__: string;
+  const __VIZBEE_SDK__: string;
 
   // App version (from package.json), injected by Vite (define).
   const __APP_VERSION__: string;
 
   // Whether Vizbee continuity init runs; false in the perf "without Vizbee" build.
   const __VZB_ENABLED__: boolean;
+
+  const __FARO_ENABLED__: boolean;
 
   // Whether Mux Data monitoring runs; true only in the perf "with Mux" build.
   const __MUX_ENABLED__: boolean;

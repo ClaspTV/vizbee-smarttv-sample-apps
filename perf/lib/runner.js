@@ -3,6 +3,7 @@
 
 import { sampleFor, captureWebVitals } from './metrics.js';
 import { INTERVAL_MS, HOME_MS, PLAYBACK_MS, MARKER_TIMEOUT_MS } from './constants.js';
+import { verifyRuntime } from './variant.js';
 
 /**
  * @typedef {import('./metrics.js').Sample} Sample
@@ -168,6 +169,7 @@ export async function runCase({
     await dev.navigate(url);
     await launched;
     const home = await samplePhase('home', homeMs, run, video.id);
+    await verifyRuntime(cdp, case_.withVizbee);
 
     // Web vitals of the launched page (null where the browser emits no entry).
     const vitals = await captureWebVitals(cdp);

@@ -11,6 +11,7 @@ import { getPlatform } from './lib/platforms.js';
 import { waitForMarker, waitForPlayback } from './lib/runner.js';
 import { captureCpuProfile, captureHeapProfile } from './lib/profile.js';
 import { buildDeepPdf } from './lib/pdf-deep.js';
+import { verifyRuntime } from './lib/variant.js';
 import { MARKER_TIMEOUT_MS, mmddyyyy } from './lib/constants.js';
 
 /**
@@ -82,6 +83,7 @@ async function main() {
       captureCpuProfile(cdp, PROFILE_MS),
       captureHeapProfile(cdp, PROFILE_MS),
     ]);
+    await verifyRuntime(cdp, true);
 
     fs.writeFileSync(path.join(outDirResults, 'cpu.json'), JSON.stringify(cpu, null, 2));
     fs.writeFileSync(path.join(outDirResults, 'heap.json'), JSON.stringify(heap, null, 2));

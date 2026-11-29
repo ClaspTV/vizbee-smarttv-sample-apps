@@ -20,18 +20,26 @@ Runs on bare Node 22 — no install needed except for `npm run check` (type-chec
 
 The app is built three ways by env-driven Vite defines — the repo is never patched:
 
-- **without Vizbee**: `VZB_ENABLED=false` → `__VZB_ENABLED__` gates continuity init
-  off in `src/app/App.ts`. The SDK chunk is present but never fetched or executed:
-  a clean *runtime* baseline. Grafana + HomeSSO stay on in every case, so they cancel.
+- **without Vizbee**: `VZB_ENABLED=false` → the vanilla sample app. No continuity SDK
+  is bundled, `VizbeeService` and `HomeSSOService` are swapped for empty
+  `*.vanilla.ts` stubs (`vanillaServices` plugin in `vite.config.ts`), and the Vizbee
+  parts of Settings and the `/profile` route are compiled out. The side menu is kept
+  identical so the home page DOM matches the with-Vizbee builds.
+- **every perf build**: `FARO_ENABLED=false` removes Grafana Faro from the bundle.
+- **checks**: `perf/lib/variant.js` verifies each built bundle (one SDK for "with",
+  none for "without", no Faro) and, on the TV after each home phase, that the SDK and
+  HomeSSO are loaded only in "with" cases. A mismatch fails the case. Runs before the
+  `perf-harness-v1` tag are not comparable (their baseline carried the Samsung SDK).
 - **with Vizbee**: `VIZBEE_SDK_NPM_PACKAGE=@vizbeetv/sdk/<plat>-el/<es5|es6>` → the
-  elementless SDK is bundled and loaded.
+  elementless SDK is bundled and loaded. The playback adapter attaches as soon as the
+  SDK accepts it, including on the deep-link boot each run uses.
 - **sender**: same build as no-sender; differs only by a phone being connected
   (Android Vizbee demo app driven over adb, `lib/phone.js`).
 - **Tizen** (Chromium 63 on 2019 TVs): every case is built with
   `perf/vite.legacy.config.ts` (chrome63, one bundle, no plugin-legacy) plus inline
   polyfills, so the same build boots on the old engine in every case.
 - **Local SDK**: `PERF_SDK_DIR=<SDK repo>/dist/npm` swaps the npm package under test
-  for a local SDK build (no `package.json` change).
+  for a local SDK build (no `package.json` change), on every platform.
 
 Each build is served locally (`vite preview --strictPort`, stopped as a process
 group so no stale server keeps serving an old build) and the TV is pointed at the LAN

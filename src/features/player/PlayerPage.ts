@@ -170,11 +170,11 @@ export function renderPlayerPage(
   const exitPlayer = (): void => {
     if (exited) return;
     exited = true;
-    services().vizbee.setVideoStop();
+    vzbPlayback.end();
     services().router.back('/home');
   };
 
-  services().vizbee.setVideo(
+  const vzbPlayback = services().vizbee.startPlayback(
     {
       id: video.id,
       title: video.title,
@@ -184,19 +184,28 @@ export function renderPlayerPage(
       isLive: video.isLive,
     },
     {
-      videoEl,
-      onPlay: () => videoEl.play().catch((e) => console.warn('video.play() rejected', e?.name, e?.message)),
-      onPause: () => videoEl.pause(),
-      onSeek: (timeSec) => {
+      play: () => videoEl.play().catch((e) => console.warn('video.play() rejected', e?.name, e?.message)),
+      pause: () => videoEl.pause(),
+      seek: (timeSec) => {
         const dur = videoEl.duration || video.durationSec;
         videoEl.currentTime = Math.max(0, Math.min(dur, timeSec));
       },
-      onStop: () => {
+      stop: () => {
         videoEl.pause();
-        services().router.back('/home');
+        exitPlayer();
       },
+      position: () => ({
+        currentSec: videoEl.currentTime || 0,
+        durationSec: isFinite(videoEl.duration) ? videoEl.duration : 0,
+      }),
     },
   );
+
+  const startAtSec = services().vizbee.takeStartPosition(video.id);
+  const onStartPosition = (): void => {
+    if (startAtSec > 0) videoEl.currentTime = startAtSec;
+  };
+  videoEl.addEventListener('loadedmetadata', onStartPosition, { once: true });
 
   const buttons = document.createElement('div');
   buttons.className = 'player__buttons';
@@ -248,25 +257,20 @@ export function renderPlayerPage(
   const onEnded = (): void => exitPlayer();
   videoEl.addEventListener('ended', onEnded);
 
-  // Push player state to the Vizbee SDK. notifyPlayerState() is a no-op in element
-  // mode; only active in elementless mode, mirroring how real host apps report state.
-  const vzb = services().vizbee;
-  const onVzbLoadStart    = (): void => vzb.notifyPlayerState('loading');
-  const onVzbLoadedMeta   = (): void => vzb.notifyPlayerState('started');
-  const onVzbPlaying      = (): void => vzb.notifyPlayerState('playing');
-  const onVzbPause        = (): void => { if (!videoEl.ended) vzb.notifyPlayerState('paused'); };
-  const onVzbEnded        = (): void => vzb.notifyPlayerState('ended');
-  const onVzbWaiting      = (): void => vzb.notifyPlayerState('buffering');
-  const onVzbError        = (): void => vzb.notifyPlayerState('error');
-  videoEl.addEventListener('loadstart',      onVzbLoadStart);
-  videoEl.addEventListener('loadedmetadata', onVzbLoadedMeta);
-  videoEl.addEventListener('playing',        onVzbPlaying);
-  videoEl.addEventListener('pause',          onVzbPause);
-  videoEl.addEventListener('ended',          onVzbEnded);
-  videoEl.addEventListener('waiting',        onVzbWaiting);
-  videoEl.addEventListener('error',          onVzbError);
-  // loadstart fired before setVideo(), so push the initial state now.
-  vzb.notifyPlayerState('loading');
+  const onVzbLoadStart = (): void => vzbPlayback.notifyState('loading');
+  const onVzbPlaying = (): void => vzbPlayback.notifyState('playing');
+  const onVzbPause = (): void => {
+    if (!videoEl.ended) vzbPlayback.notifyState('paused');
+  };
+  const onVzbEnded = (): void => vzbPlayback.notifyState('ended');
+  const onVzbWaiting = (): void => vzbPlayback.notifyState('buffering');
+  const onVzbError = (): void => vzbPlayback.notifyState('error');
+  videoEl.addEventListener('loadstart', onVzbLoadStart);
+  videoEl.addEventListener('playing', onVzbPlaying);
+  videoEl.addEventListener('pause', onVzbPause);
+  videoEl.addEventListener('ended', onVzbEnded);
+  videoEl.addEventListener('waiting', onVzbWaiting);
+  videoEl.addEventListener('error', onVzbError);
 
   // Auto-hide overlay after a few seconds of no input.
   let hideTimer: number | undefined;
@@ -353,20 +357,20 @@ export function renderPlayerPage(
     window.removeEventListener('keyup', onSeekKeyUp, true);
     pendingSeekTime = undefined;
     seekDirection = 0;
-    services().vizbee.setVideoStop();
+    vzbPlayback.end();
     videoEl.pause();
     videoEl.removeEventListener('play', syncPlayLabel);
     videoEl.removeEventListener('pause', syncPlayLabel);
     videoEl.removeEventListener('ended', onEnded);
-    videoEl.removeEventListener('loadstart',      onVzbLoadStart);
-    videoEl.removeEventListener('loadedmetadata', onVzbLoadedMeta);
-    videoEl.removeEventListener('playing',        onVzbPlaying);
-    videoEl.removeEventListener('pause',          onVzbPause);
-    videoEl.removeEventListener('ended',          onVzbEnded);
-    videoEl.removeEventListener('waiting',        onVzbWaiting);
-    videoEl.removeEventListener('error',          onVzbError);
-    videoEl.removeEventListener('timeupdate',     onTimeUpdate);
-    videoEl.removeEventListener('playing',        onPlayingLog);
+    videoEl.removeEventListener('loadstart', onVzbLoadStart);
+    videoEl.removeEventListener('playing', onVzbPlaying);
+    videoEl.removeEventListener('pause', onVzbPause);
+    videoEl.removeEventListener('ended', onVzbEnded);
+    videoEl.removeEventListener('waiting', onVzbWaiting);
+    videoEl.removeEventListener('error', onVzbError);
+    videoEl.removeEventListener('timeupdate', onTimeUpdate);
+    videoEl.removeEventListener('playing', onPlayingLog);
+    videoEl.removeEventListener('loadedmetadata', onStartPosition);
     detachMuxMonitor(videoEl);
     detachSource();
     videoEl.removeAttribute('src');

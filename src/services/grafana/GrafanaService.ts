@@ -10,6 +10,7 @@ export class GrafanaService {
   }
 
   private async init(): Promise<void> {
+    if (!__FARO_ENABLED__) return;
     try {
       const { getWebInstrumentations, initializeFaro } = await import('@grafana/faro-web-sdk');
       const { TracingInstrumentation } = await import('@grafana/faro-web-tracing');

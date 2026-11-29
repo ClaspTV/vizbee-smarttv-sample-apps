@@ -1,23 +1,22 @@
 import { Logger } from '@/services/logger/Logger';
 import { services } from '@/services/ServiceContainer';
 import { fetchSdkDeploymentDate } from '@/services/sdkDeploymentDate';
-import { sdkOrigin } from '@/services/sdkEnv';
 import type { IVizbeeSignInInfo, StatusCallback, HomeSSONamespace } from '@vizbeetv/homesso-sdk';
 import { HomeSSOAuthStore, type AuthState, type HomeSSOAccount } from './HomeSSOAuthStore';
 
 // The HomeSSO SDK is an external side-effect <script> that self-registers
-// window.vizbee.homesso. ES variant follows `vizbeeSdk`; origin follows `sdkEnv`.
+// window.vizbee.homesso.
 const HOMESSO_SDK_MAJOR = 'v1';
+const HOMESSO_SDK_ORIGIN = 'https://sdk.claspws.tv';
 
 type EsVariant = 'es5' | 'es6';
 
-// HomeSSO always uses es5 (no ES variant selection in vizbeeSdk anymore).
 function resolveEsVariant(): EsVariant {
   return 'es5';
 }
 
 const homeSSOUrl = (variant: EsVariant): string =>
-  `${sdkOrigin(services().flags.get('sdkEnv'))}/homesso/${variant}/${HOMESSO_SDK_MAJOR}/vizbee.js`;
+  `${HOMESSO_SDK_ORIGIN}/homesso/${variant}/${HOMESSO_SDK_MAJOR}/vizbee.js`;
 
 // Dummy values that drive the modal preview — there is no real paired phone.
 const PREVIEW_SIGN_IN_TYPE = 'preview-signin';

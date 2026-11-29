@@ -110,11 +110,8 @@ were available via the EdgeHTML JS bridge. **WebView2 does not expose
 
 **Two ways to fix:**
 
-1. **Recommended — use a WebView2-compatible SDK build.** Select a `light`
-   variant in Settings → *Vizbee SDK* (`light-es5` / `light-es6`); these load
-   the `@vizbeetv/sdk` xbox bundles, composed by `resolveSdkUrl` (segment `xbox`)
-   in `src/services/vizbee/VizbeeService.ts` from the `sdkEnv`-selected origin
-   (dev/qa/prod — Settings → *Vizbee SDK Env*). The build
+1. **Recommended — use a WebView2-compatible SDK build.** The app bundles
+   `@vizbeetv/sdk/xbox-el/<es5|es6>` from npm (see `docs/vizbee-sdk.md`). The build
    should either be pure-web (Chromium-native APIs + cloud signalling) or
    read its data from a host object exposed by this shell.
 

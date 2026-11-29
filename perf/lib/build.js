@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LEGACY_POLYFILLS } from './legacy-polyfills.js';
+import { verifyBundle } from './variant.js';
 
 /** Repo root (perf/ lives one level under it). */
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -37,9 +38,11 @@ export function lanIp() {
 
 /**
  * Build a variant via env-driven Vite defines. The repo is never modified:
- * "without Vizbee" is VZB_ENABLED=false (continuity init gated off), "with" sets
- * the elementless npm package so it is bundled and loaded. Pass minify:false for
- * deep-dive builds so profiles carry real function names.
+ * "without Vizbee" is VZB_ENABLED=false (vanilla app: no continuity SDK, no
+ * HomeSSO SDK), "with" sets the elementless npm package so it is bundled and
+ * loaded. Grafana Faro is off in every perf build. The built bundle is checked
+ * (verifyBundle) so a wrong variant fails here instead of producing bad numbers.
+ * Pass minify:false for deep-dive builds so profiles carry real function names.
  * @param {BuildOpts} opts
  * @returns {string} absolute path of the built dir
  */
@@ -60,6 +63,7 @@ export function buildVariant({
     MUX_ENABLED: mux ? 'true' : 'false',
     MUX_ENV_KEY: muxEnvKey || process.env.MUX_ENV_KEY || '',
     PERF_HOOKS: perfHooks ? 'true' : '',
+    FARO_ENABLED: 'false',
   };
   const args = ['vite', 'build', '--mode', mode, '--outDir', outDir];
   if (!minify) args.push('--minify', 'false');
@@ -80,6 +84,7 @@ export function buildVariant({
     const src = fs.readFileSync(html, 'utf8');
     if (!src.includes('__legacyPolyfills')) fs.writeFileSync(html, src.replace('<head>', `<head>${LEGACY_POLYFILLS}`));
   }
+  verifyBundle(abs, withVizbee);
   return abs;
 }
 
