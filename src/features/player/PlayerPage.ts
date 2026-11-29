@@ -43,11 +43,8 @@ export function renderPlayerPage(
 
   const videoEl = acquirePlayerVideo(video.posterUrl);
   const detachSource = attachVideoSource(videoEl, video);
-  videoEl.addEventListener(
-    'playing',
-    () => console.log(`[VZBPERF] video playing ${video.id}`),
-    { once: true },
-  );
+  const onPlayingLog = (): void => console.log(`[VZBPERF] video playing ${video.id}`);
+  videoEl.addEventListener('playing', onPlayingLog, { once: true });
   // Explicit play() backs up the autoplay attribute — TV browsers vary on whether
   // it fires after a hash-route nav where the click's gesture context is consumed.
   videoEl.play().catch((e) => console.warn('autoplay rejected', e?.name, e?.message));
@@ -283,7 +280,7 @@ export function renderPlayerPage(
   showOverlay();
 
   // Progress + time — skip visual update while a debounced seek is pending.
-  videoEl.addEventListener('timeupdate', () => {
+  const onTimeUpdate = (): void => {
     const cur = videoEl.currentTime || 0;
     const dur = videoEl.duration || video.durationSec;
     if (pendingSeekTime === undefined) {
@@ -299,7 +296,8 @@ export function renderPlayerPage(
     if (isFinite(actualDur) && actualDur > 0 && cur >= actualDur - 1.0) {
       exitPlayer();
     }
-  });
+  };
+  videoEl.addEventListener('timeupdate', onTimeUpdate);
 
   // Belt-and-suspenders: poll videoEl.ended every 500 ms in case both 'ended'
   // and timeupdate stop firing before the threshold.
@@ -367,6 +365,8 @@ export function renderPlayerPage(
     videoEl.removeEventListener('ended',          onVzbEnded);
     videoEl.removeEventListener('waiting',        onVzbWaiting);
     videoEl.removeEventListener('error',          onVzbError);
+    videoEl.removeEventListener('timeupdate',     onTimeUpdate);
+    videoEl.removeEventListener('playing',        onPlayingLog);
     detachMuxMonitor(videoEl);
     detachSource();
     videoEl.removeAttribute('src');
