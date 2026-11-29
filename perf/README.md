@@ -11,7 +11,7 @@ Costs: SDK = (no sender) − (without) · Sender = (sender) − (no sender), as 
 per-video medians. Web vitals (FCP/LCP/TTFB) are captured in-page over CDP.
 
 Grafana Faro is off in every perf build. Each build and each running app is checked
-for the right variant (`lib/variant.js`); a mismatch fails the case. Runs before the
+for the right variant, Vizbee and Mux (`lib/variant.js`); a mismatch fails the case. Runs before the
 `perf-harness-v1` tag are not comparable.
 
 Isolated tooling: its own `package.json`, never touches the app lockfile.

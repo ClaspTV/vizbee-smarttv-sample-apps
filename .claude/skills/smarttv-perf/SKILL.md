@@ -57,7 +57,9 @@ Faro is off in every perf build (`FARO_ENABLED=false`). Repo is never modified.
 Every build is checked before it is served (`perf/lib/variant.js`): the bundle must
 hold exactly one Vizbee SDK for "with" cases, none for "without", and no Faro. On the
 TV, after each home phase, a probe confirms the SDK and HomeSSO are loaded only in
-"with" cases. A mismatch aborts the case instead of reporting wrong numbers.
+"with" cases. Mux cases are checked the same way: mux-embed in the bundle, and after the
+first playback Mux monitoring the `<video>` on the TV (never in non-Mux cases). A mismatch
+aborts the case instead of reporting wrong numbers.
 
 Runs made before the `perf-harness-v1` tag are not comparable: their "without" build
 carried the Samsung SDK and Faro, and their "with" builds carried two SDKs.

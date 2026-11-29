@@ -28,7 +28,9 @@ The app is built three ways by env-driven Vite defines — the repo is never pat
 - **every perf build**: `FARO_ENABLED=false` removes Grafana Faro from the bundle.
 - **checks**: `perf/lib/variant.js` verifies each built bundle (one SDK for "with",
   none for "without", no Faro) and, on the TV after each home phase, that the SDK and
-  HomeSSO are loaded only in "with" cases. A mismatch fails the case. Runs before the
+  HomeSSO are loaded only in "with" cases. Mux cases also need mux-embed in the
+  bundle and, after a playback phase, Mux monitoring the `<video>` on the TV (and
+  neither in other cases). A mismatch fails the case. Runs before the
   `perf-harness-v1` tag are not comparable (their baseline carried the Samsung SDK).
 - **with Vizbee**: `VIZBEE_SDK_NPM_PACKAGE=@vizbeetv/sdk/<plat>-el/<es5|es6>` → the
   elementless SDK is bundled and loaded. The playback adapter attaches as soon as the

@@ -3,7 +3,7 @@
 
 import { sampleFor, captureWebVitals } from './metrics.js';
 import { INTERVAL_MS, HOME_MS, PLAYBACK_MS, MARKER_TIMEOUT_MS } from './constants.js';
-import { verifyRuntime } from './variant.js';
+import { verifyRuntime, verifyMux } from './variant.js';
 
 /**
  * @typedef {import('./metrics.js').Sample} Sample
@@ -185,6 +185,7 @@ export async function runCase({
     await dev.navigate(`${url}#/player/${video.id}`);
     await playing;
     const play = await samplePhase('play', playMs, run, video.id);
+    await verifyMux(cdp, Boolean(case_.mux));
 
     results.push({ run, video: video.id, home, play, vitals });
   }
