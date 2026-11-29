@@ -27,7 +27,7 @@ export function startApp(root: HTMLElement, router: Router): void {
   root.appendChild(layout);
 
   router.register('/home', () => renderHomePage(content));
-  router.register('/profile', () => renderProfilePage(content));
+  if (__VZB_ENABLED__) router.register('/profile', () => renderProfilePage(content));
   router.register('/settings', () => renderSettingsPage(content));
   router.register('/player/:id', (params) => renderPlayerPage(content, params));
 
@@ -37,8 +37,6 @@ export function startApp(root: HTMLElement, router: Router): void {
   // SDK init stays off the launch critical path: render the first page, then
   // kick off the Vizbee + HomeSSO SDK loads after the first paint.
   const initSdksAfterPaint = (): void => {
-    // __VZB_ENABLED__ is false in the perf "without Vizbee" build: a vanilla app
-    // with neither the continuity SDK nor the HomeSSO SDK.
     if (!__VZB_ENABLED__) {
       log.info('Vizbee disabled for this build (__VZB_ENABLED__=false)');
       return;

@@ -102,8 +102,9 @@ Remote control mapping inside Player:
 | `RIGHT` / `FAST_FORWARD` | → / ⏩ | Seek +10s |
 | `STOP` / `BACK` | ⏹ / Esc / Backspace | Stop, go back to Home |
 
-The Player calls `vizbee.setVideo({...})` on entry and
-`vizbee.setVideoStop()` on teardown — that's the integration seam.
+The Player calls `vizbee.startPlayback(meta, controls)` on entry, pushes
+`notifyState()` from `<video>` events and calls `end()` on teardown — see
+[vizbee-sdk.md](vizbee-sdk.md).
 
 ### Settings (`/settings`)
 
@@ -247,7 +248,7 @@ Settings-page changes persist. This split is intentional: QA can pin a flag
 per-load without polluting the device's saved state.
 
 Both boolean and enum flags work as URL overrides: `?ff_debugMode=true`,
-`?ff_vizbeeSdk=light-es6`. Enum values are validated against the flag's options
+`?ff_homeSSOLocale=rtl`. Enum values are validated against the flag's options
 (`FLAG_OPTIONS`) — an unknown value is ignored rather than applied.
 
 ### Reading a flag
@@ -276,9 +277,8 @@ One file, three lines:
 ```ts
 // src/services/feature-flags/flags.ts
 export interface FeatureFlags {
-  debugMode: boolean;
-  vizbeeSdk: 'full-es5' | 'full-es6' | 'light-es5' | 'light-es6';
-  videoPlayer: 'html';
+  homeSSOStyle: 'default' | 'dazn';
+  homeSSOLocale: 'default' | 'rtl';
   myNewFlag: boolean;             // ← add
 }
 
@@ -305,60 +305,16 @@ group, and its URL overrides are validated against those values.
 
 | Flag | Type / default | Effect |
 |---|---|---|
-| `vizbeeSdk` | `full-es5` \| `full-es6` \| `light-es5` \| `light-es6` · `light-es5` | Which Vizbee SDK build loads (full/light × ES5/ES6, Tizen & webOS). Wired in `VizbeeService`; changing it prompts a reload. **Build-aware "Vizbee SDK" row:** these options show on the **script** build; on the **npm** build the row shows `npmModule` (ES5/ES6) instead. See [vizbee-sdk.md](vizbee-sdk.md). |
-| `videoPlayer` | `html` · `html` | Player implementation. Single HTML `<video>` option today; reserved for adding alternatives. |
-| `appBuild` | `script` \| `npm` · `script` | Which hosted app build to run — `script` (external-`<script>` SDK, `…/webos/`) vs `npm` (node_modules-bundled SDK, `…/webos-with-nodemodule/<module>/`). Selecting it reloads into that build's URL on webOS/Tizen (same origin, so the flag carries over). No-op on desktop/dev. See [`appBuild.ts`](../src/core/platform/appBuild.ts). |
-| `npmModule` | `es5` \| `es6` · `es5` | npm build only: which bundled module folder to load (`…/webos-with-nodemodule/es5` vs `/es6`). Has no row of its own — it's the build-aware "Vizbee SDK" row when running the npm build. Selecting it redirects to that module's URL. |
+| `homeSSOStyle` | `default` \| `dazn` · `dazn` | HomeSSO toast styling, applied at show time. |
+| `homeSSOLocale` | `default` \| `rtl` · `default` | HomeSSO modal direction (RTL shows Arabic strings). |
 
 Enum-typed flags (those with entries in `FLAG_OPTIONS`) render as a **radio
-group**; boolean flags render as a **toggle**.
+group**; boolean flags render as a **toggle**. The Vizbee SDK build is not a flag:
+it is fixed at build time ([vizbee-sdk.md](vizbee-sdk.md)).
 
-## Vizbee SDK seam
+## Vizbee SDK
 
-[`src/services/vizbee/VizbeeService.ts`](../src/services/vizbee/VizbeeService.ts)
-
-The whole sample app already calls a `VizbeeService` instance. Today, those
-calls log and no-op. Replacing the body with real SDK calls is the entire
-integration:
-
-```ts
-// before
-import { Logger } from '@/services/logger/Logger';
-export class VizbeeService implements IVizbeeService {
-  private readonly log = new Logger('VizbeeService');
-  init(appId: string): void { this.log.info('STUB init', { appId }); }
-  setVideo(v: VizbeeVideoInfo): void { this.log.info('STUB setVideo', v); }
-  setVideoStop(): void { this.log.info('STUB setVideoStop'); }
-  reset(): void { this.log.info('STUB reset'); }
-}
-
-// after
-import vizbee from '@vizbee/sdk';
-export class VizbeeService implements IVizbeeService {
-  init(appId: string): void {
-    vizbee.continuity.start(appId);
-  }
-  setVideo(v: VizbeeVideoInfo): void {
-    const info = new vizbee.continuity.messages.VideoInfo();
-    info.guid = v.id;
-    info.title = v.title;
-    info.videoUrl = v.url;
-    info.isLive = !!v.isLive;
-    info.startTime = v.startTimeSec ?? 0;
-    vizbee.continuity.setVideoInfo(info);
-  }
-  setVideoStop(): void {
-    vizbee.continuity.stopVideo();
-  }
-  reset(): void {
-    vizbee.continuity.reset();
-  }
-}
-```
-
-Pages and components don't change. The `enableVizbee` flag short-circuits
-the entire integration if turned off — useful for isolating sender/receiver
-issues during testing.
+See [vizbee-sdk.md](vizbee-sdk.md).
 
 ## Roadmap (suggestions, not implemented)
 

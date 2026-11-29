@@ -125,7 +125,7 @@ export function buildReportPdf({ summary, byCase, caseDefs, meta }) {
   for (const s of [
     'Cases: without Vizbee; with Vizbee, no sender; with Vizbee, sender connected (phone).',
     'Phases: home/idle then playback (hash deep-link, no casting); fresh relaunch per run; videos rotated in a fixed order.',
-    'Builds differ only by the SDK (VZB_ENABLED gate + elementless npm package). Grafana and HomeSSO are constant, so they cancel.',
+    'Builds differ only by Vizbee: the without-Vizbee build is the vanilla app (no Vizbee SDK, no HomeSSO SDK); the with-Vizbee builds bundle one elementless npm SDK. Grafana Faro is off in every build.',
     'Costs: median of paired per-video run differences, never median minus median (streams vary more than the SDK, memory above all).',
     'CPU is a main-thread proxy (TaskDuration); consistent across cases, so it cancels in the cost.',
     'Memory uses the last 60s of each phase: playback memory climbs ~2 min while the stream buffers, so a whole-phase average measures buffering.',

@@ -27,20 +27,9 @@ function withoutLegacy(plugins: PluginOption[] | undefined): PluginOption[] {
 
 export default defineConfig((env) => {
   const base = (typeof appConfig === 'function' ? appConfig(env) : appConfig) as UserConfig;
-  // PERF_SDK_DIR=<SDK repo>/dist/npm swaps the npm @vizbeetv/sdk for a local SDK
-  // build (e.g. a branch under test) without touching package.json/node_modules.
-  // Only the package under test is swapped (the app references every variant).
-  const sdkDir = process.env.PERF_SDK_DIR;
-  const pkg = process.env.VIZBEE_SDK_NPM_PACKAGE ?? '';
-  const sub = pkg.startsWith('@vizbeetv/sdk/') ? pkg.slice('@vizbeetv/sdk/'.length) : '';
-  const alias =
-    sdkDir && sub
-      ? [{ find: new RegExp(`^${pkg.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`), replacement: `${sdkDir.replace(/\/$/, '')}/${sub}/index.js` }]
-      : [];
   return mergeConfig(
     { ...base, plugins: withoutLegacy(base.plugins) },
     {
-      resolve: { alias },
       plugins: [noImportMeta],
       build: {
         target: 'chrome63',

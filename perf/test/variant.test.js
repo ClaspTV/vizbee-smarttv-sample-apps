@@ -19,23 +19,24 @@ function makeBuild(files) {
 const SDK = 'if(window){window.VizbeeSDK=Pa;window.vizbee=window.VizbeeSDK}';
 const SDK_UNMINIFIED = 'window.VizbeeSDK = VizbeeSDK$1;';
 const APP = 'console.log("[VZBPERF] app launched");var x=window.VZB&&window.VZB.VERSION;';
+const INTEGRATION = 'log.info("continuity started");fetch(base+"/accountregcode");';
 
 test('vanilla build passes as without-Vizbee and fails as with-Vizbee', () => {
   const dir = makeBuild({ 'index-a.js': APP, 'index-legacy-b.js': APP, 'polyfills-c.js': '' });
-  assert.deepEqual(scanBundle(dir), { modernSdk: 0, legacySdk: 0, faro: 0 });
+  assert.deepEqual(scanBundle(dir), { modernSdk: 0, legacySdk: 0, faro: 0, integration: 0 });
   assert.doesNotThrow(() => verifyBundle(dir, false));
   assert.throws(() => verifyBundle(dir, true), /expected 1 Vizbee SDK/);
 });
 
 test('one SDK in modern + legacy passes as with-Vizbee', () => {
-  const dir = makeBuild({ 'index-a.js': SDK, 'index-b.js': APP, 'index-legacy-c.js': SDK, 'index-legacy-d.js': APP });
-  assert.deepEqual(scanBundle(dir), { modernSdk: 1, legacySdk: 1, faro: 0 });
+  const dir = makeBuild({ 'index-a.js': SDK, 'index-b.js': APP + INTEGRATION, 'index-legacy-c.js': SDK, 'index-legacy-d.js': APP + INTEGRATION });
+  assert.deepEqual(scanBundle(dir), { modernSdk: 1, legacySdk: 1, faro: 0, integration: 4 });
   assert.doesNotThrow(() => verifyBundle(dir, true));
   assert.throws(() => verifyBundle(dir, false), /expected 0 Vizbee SDK/);
 });
 
 test('single-bundle unminified build (Tizen legacy config, deep dive) is detected', () => {
-  const dir = makeBuild({ 'index-a.js': APP + SDK_UNMINIFIED });
+  const dir = makeBuild({ 'index-a.js': APP + INTEGRATION + SDK_UNMINIFIED });
   assert.equal(scanBundle(dir).modernSdk, 1);
   assert.doesNotThrow(() => verifyBundle(dir, true));
 });
@@ -56,4 +57,14 @@ test('runtime probe must match the case', () => {
   assert.equal(runtimeProblems({ sdk: true, homesso: true, faro: false }, false).length, 2);
   assert.equal(runtimeProblems({ sdk: false, homesso: true, faro: false }, true).length, 1);
   assert.match(runtimeProblems({ sdk: false, homesso: false, faro: true }, false).join(), /Faro/);
+});
+
+test('vanilla build with the app integration code still in it fails', () => {
+  const dir = makeBuild({ 'index-a.js': APP + INTEGRATION });
+  assert.throws(() => verifyBundle(dir, false), /integration code is in the bundle/);
+});
+
+test('with-Vizbee build missing the app integration code fails', () => {
+  const dir = makeBuild({ 'index-a.js': APP + SDK });
+  assert.throws(() => verifyBundle(dir, true), /integration code is missing/);
 });

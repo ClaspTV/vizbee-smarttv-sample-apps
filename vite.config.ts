@@ -22,6 +22,51 @@ const APP_VERSION: string = JSON.parse(
 // Chromium 53 supports; every newer engine (Tizen 5, Vizio, Xbox, webOS 5+)
 // handles it fine.
 const PLATFORM_MODES = new Set(['viziosmartcast', 'tizen', 'webos', 'xbox', 'firetv', 'desktop']);
+
+const SDK_SUBPATH: Record<string, string> = {
+  tizen: 'samsung-el',
+  webos: 'lg-el',
+  xbox: 'xbox-el',
+  viziosmartcast: 'vizio-el',
+};
+const SDK_PACKAGE_RE = /^@vizbeetv\/sdk\/([a-z]+-el)\/(es5|es6)$/;
+const SDK_STUB = fileURLToPath(new URL('./src/services/vizbee/sdk.stub.ts', import.meta.url));
+
+const VANILLA_SWAPS: Record<string, string> = {
+  [fileURLToPath(new URL('./src/services/vizbee/VizbeeService.ts', import.meta.url))]: fileURLToPath(
+    new URL('./src/services/vizbee/VizbeeService.vanilla.ts', import.meta.url),
+  ),
+  [fileURLToPath(new URL('./src/services/homesso/HomeSSOService.ts', import.meta.url))]: fileURLToPath(
+    new URL('./src/services/homesso/HomeSSOService.vanilla.ts', import.meta.url),
+  ),
+};
+
+function vanillaServices(enabled: boolean): Plugin {
+  return {
+    name: 'vanilla-vizbee-services',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (enabled || !importer) return null;
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return resolved && VANILLA_SWAPS[resolved.id] ? VANILLA_SWAPS[resolved.id] : null;
+    },
+  };
+}
+
+function resolveVizbeeSdk(platform: string, enabled: boolean): { pkg: string; entry: string } {
+  const sub = SDK_SUBPATH[platform];
+  if (!enabled || !sub) return { pkg: '', entry: SDK_STUB };
+  const override = process.env.VIZBEE_SDK_NPM_PACKAGE ?? '';
+  const es = process.env.VIZBEE_ES ?? 'es5';
+  if (es !== 'es5' && es !== 'es6') throw new Error(`VIZBEE_ES must be es5 or es6, got "${es}"`);
+  const pkg = override || `@vizbeetv/sdk/${sub}/${es}`;
+  const m = SDK_PACKAGE_RE.exec(pkg);
+  if (!m || m[1] !== sub) {
+    throw new Error(`VIZBEE_SDK_NPM_PACKAGE "${pkg}" is not the ${platform} elementless build (@vizbeetv/sdk/${sub}/es5|es6)`);
+  }
+  const localDir = process.env.PERF_SDK_DIR?.replace(/\/$/, '');
+  return { pkg, entry: localDir ? `${localDir}/${m[1]}/${m[2]}/index.js` : pkg };
+}
 const VIZIO_COMPANION_LIB_URL = 'http://localhost:12345/scfs/cl/js/vizio-companion-lib.js';
 
 // Inject the Vizio companion library <script> only into Vizio builds. The URL
@@ -88,13 +133,8 @@ function webosTvScript(platform: string): Plugin {
 
 export default defineConfig(({ mode }) => {
   const platform = PLATFORM_MODES.has(mode) ? mode : 'desktop';
-  // For the npm builds: the name of the bundled Vizbee SDK package to import
-  // (set by the ship:<platform>:npm:<module> scripts). Empty for script builds,
-  // which load the SDK via an external <script> at runtime instead.
-  const sdkNpmPackage = process.env.VIZBEE_SDK_NPM_PACKAGE ?? '';
-  // Perf baseline: VZB_ENABLED=false builds the app with Vizbee continuity init
-  // gated off (the "without Vizbee" case). Defaults on for every normal build.
   const vzbEnabled = process.env.VZB_ENABLED !== 'false';
+  const sdk = resolveVizbeeSdk(platform, vzbEnabled);
   const faroEnabled = process.env.FARO_ENABLED !== 'false';
   const muxEnabled = process.env.MUX_ENABLED === 'true';
   const muxEnvKey = process.env.MUX_ENV_KEY ?? '';
@@ -105,7 +145,7 @@ export default defineConfig(({ mode }) => {
     // in Settings → Device). Each per-folder build gets its own timestamp.
     define: {
       __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
-      __SDK_NPM_PACKAGE__: JSON.stringify(sdkNpmPackage),
+      __VIZBEE_SDK__: JSON.stringify(sdk.pkg),
       __APP_VERSION__: JSON.stringify(APP_VERSION),
       __VZB_ENABLED__: JSON.stringify(vzbEnabled),
       __FARO_ENABLED__: JSON.stringify(faroEnabled),
@@ -114,17 +154,20 @@ export default defineConfig(({ mode }) => {
       __PERF_HOOKS__: JSON.stringify(process.env.PERF_HOOKS === 'true'),
     },
     resolve: {
-      alias: {
-        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      alias: [
+        { find: /^@\//, replacement: `${fileURLToPath(new URL('./src', import.meta.url))}/` },
         // PlatformFactory imports `@active-adapter`; we point it at the per-
         // platform shim so only one adapter is statically imported and the
         // others tree-shake out of the bundle entirely.
-        '@active-adapter': fileURLToPath(
-          new URL(`./src/core/platform/active/${platform}.ts`, import.meta.url),
-        ),
-      },
+        {
+          find: /^@active-adapter$/,
+          replacement: fileURLToPath(new URL(`./src/core/platform/active/${platform}.ts`, import.meta.url)),
+        },
+        { find: /^vizbee-sdk$/, replacement: sdk.entry },
+      ],
     },
     plugins: [
+      vanillaServices(vzbEnabled),
       vizioCompanionScript(platform),
       tizenWebapisScript(platform),
       webosTvScript(platform),
