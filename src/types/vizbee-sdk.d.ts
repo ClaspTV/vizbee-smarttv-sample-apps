@@ -3,3 +3,7 @@ declare module 'vizbee-sdk' {
   const sdk: VizbeeSDK | undefined;
   export { sdk as default };
 }
+
+declare module 'vizbee-homesso-sdk' {
+  export * from '@vizbeetv/homesso-sdk';
+}

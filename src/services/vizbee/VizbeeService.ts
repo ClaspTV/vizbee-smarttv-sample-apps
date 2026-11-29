@@ -21,6 +21,7 @@ const NO_PLAYBACK: VizbeePlayback = { notifyState: () => {}, end: () => {} };
 export class VizbeeService {
   private readonly log = new Logger('VizbeeService');
   private started = false;
+  private loaded: Promise<VizbeeSDK | null> | null = null;
   private sdk: VizbeeSDK | null = null;
   private retryAttach: (() => void) | null = null;
   private activePlayback: VizbeePlayback | null = null;
@@ -34,20 +35,24 @@ export class VizbeeService {
       return;
     }
     this.started = true;
-    void this.start(appId);
+    this.loaded = this.start(appId);
   }
 
-  private async start(appId: string): Promise<void> {
+  sdkReady(): Promise<VizbeeSDK | null> {
+    return this.loaded ?? Promise.resolve(null);
+  }
+
+  private async start(appId: string): Promise<VizbeeSDK | null> {
     let sdk: VizbeeSDK | null;
     try {
       sdk = await loadVizbeeSdk();
     } catch (e) {
       this.log.error('failed to load Vizbee SDK', e);
-      return;
+      return null;
     }
     if (!sdk) {
       this.log.info('no Vizbee SDK in this build; continuity disabled');
-      return;
+      return null;
     }
     try {
       const ctx = sdk.continuity.ContinuityContext.getInstance();
@@ -56,8 +61,10 @@ export class VizbeeService {
       this.sdk = sdk;
       this.log.info('continuity started', { appId, sdk: __VIZBEE_SDK__, version: sdk.VERSION });
       this.retryAttach?.();
+      return sdk;
     } catch (e) {
       this.log.error('continuity start failed', e);
+      return null;
     }
   }
 

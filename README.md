@@ -208,8 +208,8 @@ lifecycle: [docs/vizbee-sdk.md](docs/vizbee-sdk.md).
 
 ## HomeSSO sign-in & Profile
 
-The app loads the HomeSSO SDK (`@vizbeetv/homesso-sdk`) alongside the continuity
-SDK and wires the **real** mobile-to-TV sign-in flow: it registers a sign-in-info
+The app bundles the HomeSSO SDK from npm (`@vizbeetv/homesso-sdk/<es5|es6>`), loads it
+right after the continuity SDK, and wires the **real** mobile-to-TV sign-in flow: it registers a sign-in-info
 getter and a request handler and connects the continuity session
 (`manager.init()`). When a paired phone pushes a sign-in, the handler runs the
 Vizbee HomeSSO **device-code** flow against `homesso.vizbee.tv` (issue reg code →

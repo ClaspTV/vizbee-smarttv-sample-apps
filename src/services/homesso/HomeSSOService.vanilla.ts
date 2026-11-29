@@ -10,10 +10,6 @@ export class HomeSSOService implements Pick<RealHomeSSOService, keyof RealHomeSS
     return { ready: false, variant: null, version: null };
   }
 
-  deploymentDate(): Promise<string | null> {
-    return Promise.resolve(null);
-  }
-
   showInformational(): void {}
 
   showProgress(): void {}

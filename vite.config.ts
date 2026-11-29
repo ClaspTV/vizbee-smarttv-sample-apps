@@ -6,6 +6,9 @@ import { readFileSync } from 'node:fs';
 const APP_VERSION: string = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
 ).version;
+const HOMESSO_SDK_VERSION: string = JSON.parse(
+  readFileSync(new URL('./node_modules/@vizbeetv/homesso-sdk/package.json', import.meta.url), 'utf8'),
+).version;
 
 // Per-platform builds. `vite build --mode <platform>` produces dist/<platform>/
 // containing only that platform's adapter. The mode string is replaced inline
@@ -53,19 +56,24 @@ function vanillaServices(enabled: boolean): Plugin {
   };
 }
 
-function resolveVizbeeSdk(platform: string, enabled: boolean): { pkg: string; entry: string } {
-  const sub = SDK_SUBPATH[platform];
-  if (!enabled || !sub) return { pkg: '', entry: SDK_STUB };
-  const override = process.env.VIZBEE_SDK_NPM_PACKAGE ?? '';
+function resolveEs(): 'es5' | 'es6' {
   const es = process.env.VIZBEE_ES ?? 'es5';
   if (es !== 'es5' && es !== 'es6') throw new Error(`VIZBEE_ES must be es5 or es6, got "${es}"`);
+  return es;
+}
+
+function resolveVizbeeSdk(platform: string, enabled: boolean): { pkg: string; entry: string; es: 'es5' | 'es6' } {
+  const sub = SDK_SUBPATH[platform];
+  if (!enabled || !sub) return { pkg: '', entry: SDK_STUB, es: resolveEs() };
+  const override = process.env.VIZBEE_SDK_NPM_PACKAGE ?? '';
+  const es = resolveEs();
   const pkg = override || `@vizbeetv/sdk/${sub}/${es}`;
   const m = SDK_PACKAGE_RE.exec(pkg);
   if (!m || m[1] !== sub) {
     throw new Error(`VIZBEE_SDK_NPM_PACKAGE "${pkg}" is not the ${platform} elementless build (@vizbeetv/sdk/${sub}/es5|es6)`);
   }
   const localDir = process.env.PERF_SDK_DIR?.replace(/\/$/, '');
-  return { pkg, entry: localDir ? `${localDir}/${m[1]}/${m[2]}/index.js` : pkg };
+  return { pkg, entry: localDir ? `${localDir}/${m[1]}/${m[2]}/index.js` : pkg, es: m[2] as 'es5' | 'es6' };
 }
 const VIZIO_COMPANION_LIB_URL = 'http://localhost:12345/scfs/cl/js/vizio-companion-lib.js';
 
@@ -135,6 +143,8 @@ export default defineConfig(({ mode }) => {
   const platform = PLATFORM_MODES.has(mode) ? mode : 'desktop';
   const vzbEnabled = process.env.VZB_ENABLED !== 'false';
   const sdk = resolveVizbeeSdk(platform, vzbEnabled);
+  const { es } = sdk;
+  const homessoEntry = vzbEnabled ? `@vizbeetv/homesso-sdk/${es}` : SDK_STUB;
   const faroEnabled = process.env.FARO_ENABLED !== 'false';
   const muxEnabled = process.env.MUX_ENABLED === 'true';
   const muxEnvKey = process.env.MUX_ENV_KEY ?? '';
@@ -146,6 +156,8 @@ export default defineConfig(({ mode }) => {
     define: {
       __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
       __VIZBEE_SDK__: JSON.stringify(sdk.pkg),
+      __VIZBEE_ES__: JSON.stringify(es),
+      __HOMESSO_SDK_VERSION__: JSON.stringify(HOMESSO_SDK_VERSION),
       __APP_VERSION__: JSON.stringify(APP_VERSION),
       __VZB_ENABLED__: JSON.stringify(vzbEnabled),
       __FARO_ENABLED__: JSON.stringify(faroEnabled),
@@ -164,6 +176,7 @@ export default defineConfig(({ mode }) => {
           replacement: fileURLToPath(new URL(`./src/core/platform/active/${platform}.ts`, import.meta.url)),
         },
         { find: /^vizbee-sdk$/, replacement: sdk.entry },
+        { find: /^vizbee-homesso-sdk$/, replacement: homessoEntry },
       ],
     },
     plugins: [

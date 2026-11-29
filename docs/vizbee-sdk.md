@@ -1,7 +1,9 @@
 # Vizbee SDK integration
 
 The app integrates the Vizbee Continuity SDK one way only: the **npm package
-`@vizbeetv/sdk` in elementless mode**. There are no script-tag builds, no element
+`@vizbeetv/sdk` in elementless mode**. The HomeSSO SDK also comes from npm
+(`@vizbeetv/homesso-sdk/<es>`, same `<es>` as the continuity SDK); nothing is loaded
+from a Vizbee CDN by the app itself. There are no script-tag builds, no element
 mode, no dev/qa/prod origin switch and no build-switching redirect.
 
 | Platform | Bundled build | Notes |
@@ -39,7 +41,8 @@ one entry:
 | `src/services/vizbee/sdk.ts` | The only SDK import: `loadVizbeeSdk()` lazy-imports `vizbee-sdk` after first paint |
 | `src/services/vizbee/VizbeeService.ts` | `init(appId)`, deeplink handler, `startPlayback()`, `takeStartPosition()`, `sdkVersion()` |
 | `src/services/vizbee/playback.ts` | `attachPlayback()`: builds the `PlayerAdapter` + `VideoInfo`, maps app states to `PlayerState` |
-| `src/types/vizbee-sdk.d.ts` | Types for the `vizbee-sdk` alias |
+| `src/types/vizbee-sdk.d.ts` | Types for the `vizbee-sdk` and `vizbee-homesso-sdk` aliases |
+| `src/services/homesso/HomeSSOService.ts` | The only HomeSSO import: `import('vizbee-homesso-sdk')` after `VizbeeService.sdkReady()`; sign-in flow + modal preview |
 | `src/features/player/PlayerPage.ts` | Calls `startPlayback()`, pushes `notifyState()` from `<video>` events, calls `end()` on exit |
 
 Types come from `@vizbeetv/sdk` with `import type` only. Never import a runtime value
@@ -50,6 +53,9 @@ from `@vizbeetv/sdk` or a subpath outside `sdk.ts`: the root constants module se
 
 1. **Init** (`App.ts`, after first paint): `loadVizbeeSdk()`, then
    `ContinuityContext.getInstance()`, `setDeeplinkHandler()`, `start(appId)`.
+   `HomeSSOService.init()` waits for `VizbeeService.sdkReady()`, then imports the HomeSSO
+   SDK and calls `manager.init()`, which needs `window.vizbee.continuity.xmessages` (set by
+   the continuity SDK). Desktop has no continuity SDK, so HomeSSO runs preview-only there.
 2. **Playback** (`PlayerPage`): `startPlayback(meta, controls)` returns
    `{ notifyState, end }` straight away. The adapter is attached as soon as the SDK
    accepts it: `setPlayerAdapterWithVideoInfo` returns `false` until the SDK's platform
