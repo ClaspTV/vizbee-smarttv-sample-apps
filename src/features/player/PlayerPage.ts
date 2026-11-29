@@ -1,8 +1,30 @@
 import { findVideo } from '@/data/videos';
 import { services } from '@/services/ServiceContainer';
 import { createFocusableButton } from '@/components/FocusableButton';
+import { attachMuxMonitor } from '@/services/mux/mux';
 
 const SEEK_STEP_SEC = 10;
+
+let sharedVideoEl: HTMLVideoElement | undefined;
+
+function acquirePlayerVideo(posterUrl: string): HTMLVideoElement {
+  if (!sharedVideoEl) {
+    sharedVideoEl = document.createElement('video');
+    sharedVideoEl.className = 'player__video';
+    sharedVideoEl.preload = 'auto';
+  }
+  const el = sharedVideoEl;
+  el.autoplay = true;
+  el.poster = posterUrl;
+  return el;
+}
+
+function detachMuxMonitor(videoEl: HTMLVideoElement): void {
+  const monitored = videoEl as unknown as { mux?: { destroy?: () => void } };
+  try {
+    monitored.mux?.destroy?.();
+  } catch {}
+}
 
 export function renderPlayerPage(
   root: HTMLElement,
@@ -19,12 +41,10 @@ export function renderPlayerPage(
   const page = document.createElement('div');
   page.className = 'player-page';
 
-  const videoEl = document.createElement('video');
-  videoEl.className = 'player__video';
-  videoEl.poster = video.posterUrl;
-  videoEl.preload = 'auto';
-  videoEl.autoplay = true;
-  const detachSource = attachVideoSource(videoEl, video.videoUrl);
+  const videoEl = acquirePlayerVideo(video.posterUrl);
+  const detachSource = attachVideoSource(videoEl, video);
+  const onPlayingLog = (): void => console.log(`[VZBPERF] video playing ${video.id}`);
+  videoEl.addEventListener('playing', onPlayingLog, { once: true });
   // Explicit play() backs up the autoplay attribute — TV browsers vary on whether
   // it fires after a hash-route nav where the click's gesture context is consumed.
   videoEl.play().catch((e) => console.warn('autoplay rejected', e?.name, e?.message));
@@ -260,7 +280,7 @@ export function renderPlayerPage(
   showOverlay();
 
   // Progress + time — skip visual update while a debounced seek is pending.
-  videoEl.addEventListener('timeupdate', () => {
+  const onTimeUpdate = (): void => {
     const cur = videoEl.currentTime || 0;
     const dur = videoEl.duration || video.durationSec;
     if (pendingSeekTime === undefined) {
@@ -276,7 +296,8 @@ export function renderPlayerPage(
     if (isFinite(actualDur) && actualDur > 0 && cur >= actualDur - 1.0) {
       exitPlayer();
     }
-  });
+  };
+  videoEl.addEventListener('timeupdate', onTimeUpdate);
 
   // Belt-and-suspenders: poll videoEl.ended every 500 ms in case both 'ended'
   // and timeupdate stop firing before the threshold.
@@ -344,6 +365,9 @@ export function renderPlayerPage(
     videoEl.removeEventListener('ended',          onVzbEnded);
     videoEl.removeEventListener('waiting',        onVzbWaiting);
     videoEl.removeEventListener('error',          onVzbError);
+    videoEl.removeEventListener('timeupdate',     onTimeUpdate);
+    videoEl.removeEventListener('playing',        onPlayingLog);
+    detachMuxMonitor(videoEl);
     detachSource();
     videoEl.removeAttribute('src');
     videoEl.load();
@@ -353,11 +377,16 @@ export function renderPlayerPage(
 
 // HLS plays natively on Safari and most smart-TV browsers; desktop Chrome/Firefox/Edge
 // lazy-load HLS.js from a CDN. Returns a detach fn for cleanup.
-function attachVideoSource(videoEl: HTMLVideoElement, url: string): () => void {
+function attachVideoSource(
+  videoEl: HTMLVideoElement,
+  video: { id: string; title: string; videoUrl: string },
+): () => void {
+  const url = video.videoUrl;
   const isHls = /\.m3u8(\?|$)/i.test(url);
   const nativeHls = videoEl.canPlayType('application/vnd.apple.mpegurl') !== '';
   if (!isHls || nativeHls) {
     videoEl.src = url;
+    attachMuxMonitor(videoEl, { videoId: video.id, videoTitle: video.title });
     return () => {};
   }
   let hls: { destroy: () => void } | undefined;
@@ -365,12 +394,14 @@ function attachVideoSource(videoEl: HTMLVideoElement, url: string): () => void {
     .then((Hls) => {
       if (!Hls.isSupported()) {
         videoEl.src = url; // Last-ditch — will likely fail, but no worse.
+        attachMuxMonitor(videoEl, { videoId: video.id, videoTitle: video.title });
         return;
       }
       const instance = new Hls();
       instance.loadSource(url);
       instance.attachMedia(videoEl);
       hls = instance;
+      attachMuxMonitor(videoEl, { hls: instance, Hls, videoId: video.id, videoTitle: video.title });
     })
     .catch(() => {
       videoEl.src = url;
