@@ -4,17 +4,12 @@
 export interface AppConfig {
   appName: string;
   vizbeeAppId: string;
-  defaultPlayer: 'html' | 'shaka';
 }
 
 const DEFAULTS: AppConfig = {
   appName: 'Vizbee Sample Webapp',
   vizbeeAppId: 'vzb2057833111', // SmartTV SampleApp
-  defaultPlayer: 'html',
 };
-
-export const CONFIG_SERVICE_PROD_URI = 'https://config.claspws.tv';
-export const CONFIG_SERVICE_CDN_URI = 'https://d1d3x21uy9cxam.cloudfront.net/';
 
 // Only user-editable fields are persisted (the Vizbee App ID, set in Settings).
 const STORAGE_KEY = 'vsw.config.v1';
@@ -49,9 +44,5 @@ export class ConfigService {
     } catch {
       /* ignore */
     }
-  }
-
-  getConfigServiceBaseUri(useCdn: boolean): string {
-    return useCdn ? CONFIG_SERVICE_CDN_URI : CONFIG_SERVICE_PROD_URI;
   }
 }

@@ -50,7 +50,8 @@ report's **"Measurement tools"** section names the actual source per metric:
   - For retained-heap + leak-slope fidelity, run the measurement on **Vizio**.
 
 The "without Vizbee" build is the vanilla sample app (`VZB_ENABLED=false` → Vite
-define): no continuity SDK and no HomeSSO SDK, in the bundle or at runtime. Grafana
+define): no continuity SDK, no HomeSSO SDK and none of the app's Vizbee integration
+code (`VizbeeService` / `HomeSSOService` are swapped for empty `*.vanilla.ts` stubs). Grafana
 Faro is off in every perf build (`FARO_ENABLED=false`). Repo is never modified.
 
 Every build is checked before it is served (`perf/lib/variant.js`): the bundle must
@@ -134,7 +135,7 @@ verdict add `nosender` (plain `--sender`, or `--cases without,nosender,sender,mu
 **Single session (no reloads) — required.** Phases move home↔player **in-page**
 through the app router (`window.__perf.router`, exposed only when the build is
 compiled with `PERF_HOOKS=true`), so the JS heap carries across playbacks like the
-Roku long run. **The `ship:*:npm:*` scripts bake `PERF_HOOKS=true` into the hosted
+Roku long run. **The `ship:*` scripts bake `PERF_HOOKS=true` into the hosted
 builds** for exactly this reason — the TV loads the hosted build, so the hook must
 be in it. If the loaded build lacks the hook the long run **aborts immediately**
 (before the multi-hour phases) with a message to redeploy with `PERF_HOOKS=true`;
@@ -233,9 +234,8 @@ cd <Vizbee_Generic_App> && npm run build:sdk:npm:tizen:el:es5   # or lgwebos / v
 cd <this repo>/perf && PERF_SDK_DIR=<Vizbee_Generic_App>/dist/npm node perf-long.js --platform tizen ...
 ```
 
-Only the package under test (`VIZBEE_SDK_NPM_PACKAGE`) is aliased to
-`$PERF_SDK_DIR/<plat>-el/<es5|es6>/index.js` (Tizen builds; via
-`perf/vite.legacy.config.ts`). Local builds report the SDK repo's `package.json`
+The SDK under test is aliased to `$PERF_SDK_DIR/<plat>-el/<es5|es6>/index.js` by
+`vite.config.ts` (`resolveVizbeeSdk`), on every platform. Local builds report the SDK repo's `package.json`
 version, not the release-stamped one — label the report with the branch/commit.
 Write each SDK's run to its own `PERF_OUT_DIR` so runs do not overwrite each other.
 

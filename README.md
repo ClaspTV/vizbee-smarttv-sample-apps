@@ -2,7 +2,7 @@
 
 A reference cross-TV web app showing **how to structure a real production
 TV codebase** — clean platform abstraction, feature-flag-driven settings,
-spatial-navigation focus model, and a stub-first seam for the Vizbee SDK.
+spatial-navigation focus model, and the Vizbee Continuity SDK via npm (elementless).
 
 > Targets: **VizioSmartCast · Samsung Tizen · LG webOS · Xbox · Desktop (dev)**
 >
@@ -63,7 +63,7 @@ npm run pack:webos         # → packages/webos/<app>.ipk
 
 URL overrides for QA (any flag from [`flags.ts`](src/services/feature-flags/flags.ts)):
 ```
-http://localhost:5173/?ff_debugMode=true
+http://localhost:5173/?ff_homeSSOLocale=rtl
 ```
 
 ## Hosting & deployment (S3 + CloudFront)
@@ -138,7 +138,7 @@ npm run debug:webos        # opens Chrome DevTools against the running webOS app
 | [docs/features.md](docs/features.md) | Home / Player / Settings · feature-flag system · Vizbee SDK seam · roadmap |
 | [docs/ux-ui.md](docs/ux-ui.md) | Design system · TV-grade focus model · motion principles · component anatomy · accessibility |
 | [docs/platforms.md](docs/platforms.md) | Per-platform: detection rule, key codes, packaging, lifecycle quirks, gotchas |
-| [docs/vizbee-sdk.md](docs/vizbee-sdk.md) | SDK build variants (full/light × ES5/ES6) · per-platform URLs · switching builds · reload-to-apply |
+| [docs/vizbee-sdk.md](docs/vizbee-sdk.md) | npm elementless SDK · per-platform builds · lifecycle · hosted folders |
 | [docs/development.md](docs/development.md) | Local workflow · debugging on real TVs · adding a platform / flag / page · style guidelines |
 
 ## Code map
@@ -198,50 +198,13 @@ devices, and TV apps live for years on TVs that never update. Plain TypeScript
 If you must use a framework, **Preact** (~3 KB) is the best fit — drop it in
 behind the same component contracts and the rest of the app stays unchanged.
 
-## Wiring the real Vizbee SDK
+## Vizbee SDK
 
-The whole app already calls a service named `vizbee` for `init`, `setVideo`,
-`setVideoStop`, and `reset`. Today that service logs and no-ops. To go live:
-
-```ts
-// src/services/vizbee/VizbeeService.ts
-import vizbee from '@vizbee/sdk';
-
-init(appId: string): void {
-  vizbee.continuity.start(appId);
-}
-setVideo(video: VizbeeVideoInfo): void {
-  const info = new vizbee.continuity.messages.VideoInfo();
-  info.guid = video.id;
-  info.title = video.title;
-  info.videoUrl = video.url;
-  vizbee.continuity.setVideoInfo(info);
-}
-```
-
-Pages and components don't change. See [docs/features.md](docs/features.md#vizbee-sdk-seam)
-for the full integration recipe.
-
-### SDK build variants (full/light × ES5/ES6)
-
-The SDK is loaded as a `<script>` at boot — not an npm package. On **Tizen**,
-**webOS** and **Xbox** you can pick which build loads: **full** (CDN v7) or
-**light** (Vizbee-TV continuity build), each in an **ES5** or **ES6** target —
-four options in total, defaulting to `light-es5`. Vizio uses a single CDN build.
-
-A separate **Vizbee SDK Env** selector picks which origin the SDK loads from —
-**dev** / **qa** / **prod** (default `dev`) — orthogonal to the build choice.
-
-```
-Settings → "Vizbee SDK"        # radio: Full/Light × ES5/ES6 (reloads to apply)
-Settings → "Vizbee SDK Env"    # radio: Dev/QA/Prod origin (reloads to apply)
-?ff_vizbeeSdk=light-es6        # per-launch QA override
-?ff_sdkEnv=qa                  # per-launch env override
-```
-
-The choice persists in `localStorage`; since the SDK script loads once at launch,
-changing it prompts a reload. Full reference (URLs per platform/variant, code
-map): [docs/vizbee-sdk.md](docs/vizbee-sdk.md).
+The app bundles the Vizbee Continuity SDK from npm in elementless mode:
+`@vizbeetv/sdk/<plat>-el/<es5|es6>`, one build per platform, chosen in
+`vite.config.ts`. `npm run build:<platform>` / `ship:<platform>` produce ES5;
+`ship:<platform>:es6` produces ES6 into `<platform>-es6/`. Details, code map and
+lifecycle: [docs/vizbee-sdk.md](docs/vizbee-sdk.md).
 
 ## HomeSSO sign-in & Profile
 

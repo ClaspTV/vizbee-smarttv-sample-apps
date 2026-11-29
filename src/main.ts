@@ -11,7 +11,6 @@ import './features/profile/profile.css';
 import './features/settings/settings.css';
 
 import { PlatformFactory } from './core/platform/PlatformFactory';
-import { redirectToSelectedBuild, buildLabel } from './core/platform/appBuild';
 import { RemoteKeyService } from './core/input/RemoteKeyService';
 import { HardwareBackButton } from './core/input/HardwareBackButton';
 import { FocusManager } from './core/navigation/FocusManager';
@@ -47,18 +46,8 @@ async function boot(): Promise<void> {
   // Sample app: log everything — all debug traces are useful for integration work.
   setLogLevel('debug');
 
-  // If a different app build (script vs npm) is selected, redirect to its
-  // hosted URL (webOS/Tizen only) and stop this build from booting.
-  if (redirectToSelectedBuild(platform.name, flags.get('appBuild'), flags.get('npmModule'))) {
-    log.info('redirecting to selected app build', {
-      appBuild: flags.get('appBuild'),
-      npmModule: flags.get('npmModule'),
-    });
-    return;
-  }
-
   log.info('app build', {
-    build: buildLabel(platform.name),
+    sdk: __VIZBEE_SDK__ || 'none',
     source: `${window.location.origin}${window.location.pathname}`,
     builtAt: __BUILD_TIME__,
   });

@@ -386,8 +386,8 @@ NativeBridge.java
   └── evaluateJavascript()    → push cast events to web layer
 ```
 
-Settings flags (`sdkEnv`, `playerElement`, etc.) are visible in the app UI and
-persist to `localStorage` — they have no runtime effect until the SDK is wired.
+Fire TV bundles no web Vizbee SDK (`__VIZBEE_SDK__` is empty); continuity comes
+from the native SDK behind the bridge.
 
 ---
 

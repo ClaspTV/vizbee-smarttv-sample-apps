@@ -2,8 +2,6 @@ import { EventEmitter } from '@/core/events/EventEmitter';
 import { Logger } from '@/services/logger/Logger';
 import { DEFAULT_FLAGS, FeatureFlags, FlagKey, FlagValue, FLAG_OPTIONS } from './flags';
 
-// Bumped to v2: `vizbeeSdk` values changed from full|light to the 4-way
-// full/light × ES5/ES6 set. Stale v1 values would no longer match an option.
 const STORAGE_KEY = 'vsw.flags.v2';
 
 type FlagEvents = {
@@ -26,8 +24,12 @@ export class FeatureFlagService {
       this.log.warn('failed to read flags from localStorage', e);
     }
 
+    const known: Partial<FeatureFlags> = {};
+    for (const key of Object.keys(DEFAULT_FLAGS) as FlagKey[]) {
+      if (stored[key] !== undefined) (known as Record<string, FlagValue>)[key] = stored[key] as FlagValue;
+    }
     const urlOverrides = this.parseUrlOverrides();
-    this.flags = { ...DEFAULT_FLAGS, ...stored, ...urlOverrides };
+    this.flags = { ...DEFAULT_FLAGS, ...known, ...urlOverrides };
     this.log.info('loaded flags', this.flags);
   }
 

@@ -265,7 +265,7 @@ export async function runLongCase({ dev, url, case_, o, log, writeSample, onProg
   if (!inPage) {
     if (!o.allowReload) {
       throw new Error(
-        'perf router hook (__PERF_HOOKS__) absent in the loaded build: the long run would fall back to full reloads (re-initialising the SDK each phase, which inflates post-reload CPU and breaks single-session memory). Ship the hosted build with PERF_HOOKS=true (the ship:*:npm:* scripts already do), or pass --allow-reload to run anyway. Aborting before the long run wastes hours.',
+        'perf router hook (__PERF_HOOKS__) absent in the loaded build: the long run would fall back to full reloads (re-initialising the SDK each phase, which inflates post-reload CPU and breaks single-session memory). Ship the hosted build with PERF_HOOKS=true (the ship:* scripts already do), or pass --allow-reload to run anyway. Aborting before the long run wastes hours.',
       );
     }
     r.notes.push(

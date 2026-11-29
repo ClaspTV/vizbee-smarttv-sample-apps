@@ -19,11 +19,11 @@ fi
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
-cp -R "$DIST"/* "$STAGE"/
+rsync -a --exclude assets "$DIST"/ "$STAGE"/
 cp "$ROOT/platforms/webos/appinfo.json" "$STAGE/appinfo.json"
 # Overlay the hosted-app bootstrap on top of the bundled index.html so the
-# installed app loads from CloudFront. dist/webos/assets/* stays bundled but
-# unused; trim later if .ipk size matters.
+# installed app loads from CloudFront. dist/webos/assets/* is unused by the
+# shell, so it is left out (ares-package fails to re-minify the bundle).
 [ -f "$ROOT/platforms/webos/index.html" ] && cp "$ROOT/platforms/webos/index.html" "$STAGE/index.html"
 [ -f "$ROOT/platforms/webos/icon.png" ] && cp "$ROOT/platforms/webos/icon.png" "$STAGE/icon.png"
 [ -f "$ROOT/platforms/webos/largeIcon.png" ] && cp "$ROOT/platforms/webos/largeIcon.png" "$STAGE/largeIcon.png"

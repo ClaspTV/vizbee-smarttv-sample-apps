@@ -29,7 +29,7 @@ PREFIX="${PREFIX%/}"
 KEYBASE=""
 [ -n "$PREFIX" ] && KEYBASE="$PREFIX/"
 
-ALL_PLATFORMS=(desktop viziosmartcast tizen webos xbox firetv)
+ALL_PLATFORMS=(desktop viziosmartcast tizen webos xbox firetv viziosmartcast-es6 tizen-es6 webos-es6 xbox-es6)
 if [ "$#" -gt 0 ]; then
   PLATFORMS=("$@")
 else
