@@ -46,6 +46,8 @@ declare global {
   const __BUILD_TIME__: string;
 
   const __VIZBEE_SDK__: string;
+  const __VIZBEE_ES__: 'es5' | 'es6';
+  const __HOMESSO_SDK_VERSION__: string;
 
   // App version (from package.json), injected by Vite (define).
   const __APP_VERSION__: string;
@@ -64,15 +66,6 @@ declare global {
   // Exposes window.__perf.router for the long-playback perf harness; false
   // (dead-code-eliminated) in every normal build. Set by PERF_HOOKS=true.
   const __PERF_HOOKS__: boolean;
-}
-
-// The HomeSSO SDK types window.vizbee as VizbeeNamespace (already carrying
-// `homesso`); augment that same interface to add continuity, per its docs.
-import type { ContinuityFramework } from '@vizbeetv/sdk';
-declare global {
-  interface VizbeeNamespace {
-    continuity: ContinuityFramework;
-  }
 }
 
 export {};

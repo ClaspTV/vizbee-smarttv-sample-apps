@@ -171,7 +171,7 @@ Implementation: [`src/features/profile/ProfilePage.ts`](../src/features/profile/
 
 HomeSSO lets a user who is signed in on their **phone** push that sign-in to the
 **TV** over the Vizbee continuity session — no on-TV keyboard entry. The SDK
-(`@vizbeetv/homesso-sdk`, loaded as a `<script>` alongside the continuity SDK)
+(`@vizbeetv/homesso-sdk` from npm, lazy-loaded right after the continuity SDK)
 owns the **toasts** and the **mobile messaging**; the **app owns the account**.
 
 ### What the SDK gives you vs. what the app owns

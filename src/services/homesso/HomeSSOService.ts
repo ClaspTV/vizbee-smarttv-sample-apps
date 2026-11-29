@@ -1,22 +1,10 @@
 import { Logger } from '@/services/logger/Logger';
 import { services } from '@/services/ServiceContainer';
-import { fetchSdkDeploymentDate } from '@/services/sdkDeploymentDate';
-import type { IVizbeeSignInInfo, StatusCallback, HomeSSONamespace } from '@vizbeetv/homesso-sdk';
+import type { IVizbeeSignInInfo, StatusCallback } from '@vizbeetv/homesso-sdk';
 import { HomeSSOAuthStore, type AuthState, type HomeSSOAccount } from './HomeSSOAuthStore';
 
-// The HomeSSO SDK is an external side-effect <script> that self-registers
-// window.vizbee.homesso.
-const HOMESSO_SDK_MAJOR = 'v1';
-const HOMESSO_SDK_ORIGIN = 'https://sdk.claspws.tv';
-
+type HomeSSOSdk = typeof import('@vizbeetv/homesso-sdk');
 type EsVariant = 'es5' | 'es6';
-
-function resolveEsVariant(): EsVariant {
-  return 'es5';
-}
-
-const homeSSOUrl = (variant: EsVariant): string =>
-  `${HOMESSO_SDK_ORIGIN}/homesso/${variant}/${HOMESSO_SDK_MAJOR}/vizbee.js`;
 
 // Dummy values that drive the modal preview — there is no real paired phone.
 const PREVIEW_SIGN_IN_TYPE = 'preview-signin';
@@ -91,10 +79,9 @@ export class HomeSSOService {
   private initialized = false;
   private ready = false;
   private shimmed = false;
+  private sdk: HomeSSOSdk | null = null;
   private variant: EsVariant | null = null;
   private version: string | null = null;
-  private loadedUrl: string | null = null;
-  private deploymentDatePromise: Promise<string | null> | null = null;
 
   // App-owned account state (the SDK doesn't persist the user); source of truth
   // for the sign-in-info getter and the Profile page. See HomeSSOAuthStore.
@@ -109,36 +96,19 @@ export class HomeSSOService {
     if (this.initialized) return;
     this.initialized = true;
 
-    // On TV the main Vizbee SDK provides window.vizbee; on desktop there's none,
-    // so stub it — the toast UI needs only the homesso namespace, no continuity.
-    if (services().platform.name === 'desktop' && !window.vizbee) {
-      // Desktop has no continuity SDK; stub a minimal object so the homesso
-      // namespace has somewhere to attach. Cast past the full SDK type.
-      window.vizbee = {} as NonNullable<Window['vizbee']>;
-    }
-
-    this.variant = resolveEsVariant();
-    this.loadedUrl = homeSSOUrl(this.variant);
+    const continuity = await services().vizbee.sdkReady();
     try {
-      await loadScript(this.loadedUrl);
+      this.sdk = await import('vizbee-homesso-sdk');
     } catch (e) {
       this.log.error('failed to load HomeSSO SDK', e);
       return;
     }
-
-    this.ready = await waitForHomeSSO();
-    if (!this.ready) {
-      this.log.warn('HomeSSO SDK not available on window.vizbee.homesso; modal preview disabled');
-      return;
-    }
-    // VERSION is set on the namespace by the SDK build (@rollup/plugin-replace).
-    // Older bundles predate it, so it may be undefined → reported as unknown.
-    this.version = window.vizbee?.homesso?.VERSION ?? null;
+    this.ready = true;
+    this.variant = __VIZBEE_ES__;
+    this.version = __HOMESSO_SDK_VERSION__;
     this.log.info('HomeSSO SDK ready', { variant: this.variant, version: this.version });
 
-    // Wire the real sign-in flow only when the continuity SDK is present —
-    // manager.init() needs the continuity session. Otherwise preview-only.
-    if (window.vizbee?.continuity) {
+    if (continuity) {
       this.wireRealFlow();
     } else {
       this.log.info('HomeSSO continuity session absent; modal preview only (no sign-in flow)');
@@ -148,19 +118,18 @@ export class HomeSSOService {
   // Register the sign-in-info getter + handler and open the continuity session.
   // Uses the manager directly (not this.manager(), which shims messaging).
   private wireRealFlow(): void {
-    const ctx = window.vizbee?.homesso?.HomeSSOContext?.getInstance?.();
-    const m = ctx?.getHomeSSOManager?.();
+    const m = this.sdk?.HomeSSOContext.getInstance().getHomeSSOManager();
     if (!m) {
       this.log.warn('cannot wire HomeSSO real flow; manager unavailable');
       return;
     }
     // The SDK calls this before deciding whether to start a sign-in: it reports
     // the device's current per-type sign-in state from our auth store.
-    m.setSignInInfoGetter?.(() => Promise.resolve(this.auth.getSignInInfo()));
+    m.setSignInInfoGetter(() => Promise.resolve(this.auth.getSignInInfo()));
     // Invoked when a paired mobile sender requests sign-in on this device.
-    m.setSignInHandler?.((info, cb) => this.handleSignIn(info, cb));
+    m.setSignInHandler((info, cb) => this.handleSignIn(info, cb));
     try {
-      m.init?.();
+      m.init();
       this.log.info('HomeSSO real sign-in flow wired (continuity session)');
     } catch (e) {
       this.log.warn('HomeSSO manager.init() failed; real sender sign-in disabled', e);
@@ -173,18 +142,10 @@ export class HomeSSOService {
     return { ready: this.ready, variant: this.variant, version: this.version };
   }
 
-  // Deployment date (S3 Last-Modified) of the loaded HomeSSO bundle for Settings
-  // → Device. Memoised; null until the URL is known or if the header is absent.
-  deploymentDate(): Promise<string | null> {
-    if (!this.loadedUrl) return Promise.resolve(null);
-    this.deploymentDatePromise ??= fetchSdkDeploymentDate(this.loadedUrl);
-    return this.deploymentDatePromise;
-  }
-
   // Apply the Settings-selected toast config (style via `homeSSOStyle`, LTR/RTL
   // via `homeSSOLocale`) to all modal types. Called before each show().
   private applyModalConfig(): void {
-    const ui = window.vizbee?.homesso?.HomeSSOContext?.getInstance?.()?.getHomeSSOUIManager?.();
+    const ui = this.sdk?.HomeSSOContext.getInstance().getHomeSSOUIManager();
     if (!ui?.setCommonModalConfig) {
       this.log.warn('HomeSSO UI manager unavailable; skipping modal config');
       return;
@@ -398,13 +359,12 @@ export class HomeSSOService {
     return id;
   }
 
-  private messages(): HomeSSONamespace['messages'] | undefined {
-    return window.vizbee?.homesso?.messages;
+  private messages(): Pick<HomeSSOSdk, 'ProgressStatus' | 'SuccessStatus' | 'FailureStatus'> | undefined {
+    return this.sdk ?? undefined;
   }
 
   private manager(): any {
-    const ctx = window.vizbee?.homesso?.HomeSSOContext?.getInstance?.();
-    const m = ctx?.getHomeSSOManager?.();
+    const m = this.sdk?.HomeSSOContext.getInstance().getHomeSSOManager();
     if (!m) {
       this.log.warn('HomeSSO manager unavailable; SDK not ready');
       return null;
@@ -421,32 +381,4 @@ export class HomeSSOService {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function loadScript(src: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (document.querySelector(`script[data-homesso-sdk="${src}"]`)) {
-      resolve();
-      return;
-    }
-    const el = document.createElement('script');
-    el.src = src;
-    el.async = true;
-    el.dataset.homessoSdk = src;
-    el.onload = () => resolve();
-    el.onerror = () => reject(new Error(`failed to load ${src}`));
-    document.head.appendChild(el);
-  });
-}
-
-// onload fires before the namespace is registered (and TV may await
-// VIZBEE_SDK_READY), so poll with a short backoff for window.vizbee.homesso.
-async function waitForHomeSSO(maxAttempts = 40, initialDelay = 100): Promise<boolean> {
-  let delay = initialDelay;
-  for (let i = 0; i < maxAttempts; i++) {
-    if (window.vizbee?.homesso?.HomeSSOContext) return true;
-    await new Promise((r) => setTimeout(r, delay));
-    delay = Math.min(delay * 1.5, 500);
-  }
-  return false;
 }

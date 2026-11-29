@@ -197,21 +197,12 @@ function appendVizbeeInfo(infoList: HTMLElement): () => void {
   appendInfo(infoList, 'App ID', services().config.get().vizbeeAppId);
   appendInfo(infoList, 'SDK Version', services().vizbee.sdkVersion() ?? '—');
   appendInfo(infoList, 'SDK Build', __VIZBEE_SDK__ ? __VIZBEE_SDK__.replace('@vizbeetv/sdk/', '') : 'none');
-  // HomeSSO SDK: version + async deployment date + ES variant. Reads
-  // window.vizbee.homesso.VERSION ("unknown" on older bundles); '—' before load.
   const sso = services().homeSSO.status();
-  const buildSsoValue = (date: string | null): string => {
-    if (!sso.variant) return '—';
-    const ver = sso.ready ? (sso.version ?? 'unknown') : 'loading…';
-    const datePart = date ? ` (${date})` : '';
-    return `${ver}${datePart} · ${sso.variant.toUpperCase()}`;
-  };
-  const ssoDd = appendInfo(infoList, 'HomeSSO SDK', buildSsoValue(null));
-  if (sso.variant && sso.ready) {
-    void services().homeSSO.deploymentDate().then((date) => {
-      if (date) ssoDd.textContent = buildSsoValue(date);
-    });
-  }
+  appendInfo(
+    infoList,
+    'HomeSSO SDK',
+    sso.ready && sso.variant ? `${sso.version ?? 'unknown'} · ${sso.variant.toUpperCase()}` : '—',
+  );
   // HomeSSO account (app-owned state). Live-updates on sign in/out while Settings is open.
   const accountValue = (state = services().homeSSO.authState()): string =>
     state.account ? `Signed in as ${state.account.login}` : 'Not signed in';

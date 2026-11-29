@@ -50,7 +50,7 @@
   "dependencies": {
     "@grafana/faro-web-sdk": "^2.7.1",
     "@grafana/faro-web-tracing": "^2.7.1",
-    "@vizbeetv/homesso-sdk": "1.0.8",
+    "@vizbeetv/homesso-sdk": "1.0.9",
     "@vizbeetv/sdk": "7.9.2"
   }
 }

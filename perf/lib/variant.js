@@ -8,9 +8,10 @@ const SDK_MARKER = /VizbeeSDK\s*=\s*[A-Za-z_$]/g;
 const FARO_MARKER = /faro-collector/g;
 const INTEGRATION_MARKER = /continuity started|deeplink received|accountregcode/g;
 const MUX_MARKER = /mux-embed@/g;
+const HOMESSO_MARKER = /VIZBEE_HOMESSO_READY/g;
 
 /**
- * @typedef {{ modernSdk: number, legacySdk: number, faro: number, integration: number, mux: number }} BundleScan
+ * @typedef {{ modernSdk: number, legacySdk: number, homesso: number, faro: number, integration: number, mux: number }} BundleScan
  * @typedef {{ sdk: boolean, homesso: boolean, faro: boolean }} RuntimeProbe
  */
 
@@ -21,13 +22,16 @@ const MUX_MARKER = /mux-embed@/g;
 export function scanBundle(dir) {
   const assets = path.join(dir, 'assets');
   /** @type {BundleScan} */
-  const scan = { modernSdk: 0, legacySdk: 0, faro: 0, integration: 0, mux: 0 };
+  const scan = { modernSdk: 0, legacySdk: 0, homesso: 0, faro: 0, integration: 0, mux: 0 };
   for (const name of fs.readdirSync(assets)) {
     if (!name.endsWith('.js')) continue;
     const src = fs.readFileSync(path.join(assets, name), 'utf8');
     const sdk = (src.match(SDK_MARKER) ?? []).length;
     if (name.includes('-legacy-')) scan.legacySdk += sdk;
-    else scan.modernSdk += sdk;
+    else {
+      scan.modernSdk += sdk;
+      scan.homesso += (src.match(HOMESSO_MARKER) ?? []).length;
+    }
     scan.faro += (src.match(FARO_MARKER) ?? []).length;
     scan.integration += (src.match(INTEGRATION_MARKER) ?? []).length;
     scan.mux += (src.match(MUX_MARKER) ?? []).length;
@@ -46,6 +50,7 @@ export function bundleProblems(scan, withVizbee, mux = false) {
   const want = withVizbee ? 1 : 0;
   if (scan.modernSdk !== want) problems.push(`expected ${want} Vizbee SDK in the bundle, found ${scan.modernSdk}`);
   if (scan.legacySdk > want) problems.push(`expected at most ${want} Vizbee SDK in the legacy bundle, found ${scan.legacySdk}`);
+  if (scan.homesso !== want) problems.push(`expected ${want} HomeSSO SDK in the bundle, found ${scan.homesso}`);
   if (!withVizbee && scan.integration > 0) problems.push('the app\'s Vizbee integration code is in the bundle (VizbeeService / HomeSSOService not swapped for the vanilla stubs)');
   if (withVizbee && scan.integration === 0) problems.push('the app\'s Vizbee integration code is missing from the bundle');
   if (scan.faro > 0) problems.push('Grafana Faro is in the bundle (perf builds must set FARO_ENABLED=false)');
@@ -70,7 +75,7 @@ export function verifyBundle(dir, withVizbee, mux = false) {
 }
 
 export const RUNTIME_PROBE =
-  "JSON.stringify({sdk:!!window.VizbeeSDK,homesso:!!document.querySelector('script[data-homesso-sdk]'),faro:!!window.faro})";
+  "JSON.stringify({sdk:!!window.VizbeeSDK,homesso:!!(window.vizbee&&window.vizbee.homesso),faro:!!window.faro})";
 
 /**
  * @param {RuntimeProbe} probe

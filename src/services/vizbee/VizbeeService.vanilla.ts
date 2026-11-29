@@ -5,6 +5,10 @@ const NO_PLAYBACK: VizbeePlayback = { notifyState: () => {}, end: () => {} };
 export class VizbeeService implements Pick<RealVizbeeService, keyof RealVizbeeService> {
   init(): void {}
 
+  sdkReady(): Promise<null> {
+    return Promise.resolve(null);
+  }
+
   sdkVersion(): string | null {
     return null;
   }
