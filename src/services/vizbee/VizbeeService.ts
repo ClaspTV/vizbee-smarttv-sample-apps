@@ -4,9 +4,6 @@ import { services } from '@/services/ServiceContainer';
 import { fetchSdkDeploymentDate, formatSdkTimestamp } from '@/services/sdkDeploymentDate';
 import { sdkOrigin } from '@/services/sdkEnv';
 import type { PlatformName } from '@/core/platform/PlatformAdapter';
-// window.vizbee is typed by @vizbeetv/sdk/samsung; homesso is bridged in via
-// module augmentation in src/types/global.d.ts (no casts needed).
-import '@vizbeetv/sdk/samsung';
 import type { PlayerAdapter, VideoInfo } from '@vizbeetv/sdk';
 
 export interface VizbeeVideoMeta {

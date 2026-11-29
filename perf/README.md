@@ -3,12 +3,16 @@
 Measures what the Vizbee JS SDK (npm elementless variant) costs a TV app in
 **CPU** and **memory**, on **home/idle** and **playback**, in three cases:
 
-- **without Vizbee** — SDK stripped at build time (baseline)
+- **without Vizbee** — vanilla app: no continuity SDK, no HomeSSO SDK (baseline)
 - **with Vizbee, no sender** — SDK in the app, no phone connected
 - **with Vizbee, sender connected** — Android Vizbee demo app paired for the run
 
 Costs: SDK = (no sender) − (without) · Sender = (sender) − (no sender), as paired
 per-video medians. Web vitals (FCP/LCP/TTFB) are captured in-page over CDP.
+
+Grafana Faro is off in every perf build. Each build and each running app is checked
+for the right variant (`lib/variant.js`); a mismatch fails the case. Runs before the
+`perf-harness-v1` tag are not comparable.
 
 Isolated tooling: its own `package.json`, never touches the app lockfile.
 

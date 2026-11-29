@@ -95,6 +95,7 @@ export default defineConfig(({ mode }) => {
   // Perf baseline: VZB_ENABLED=false builds the app with Vizbee continuity init
   // gated off (the "without Vizbee" case). Defaults on for every normal build.
   const vzbEnabled = process.env.VZB_ENABLED !== 'false';
+  const faroEnabled = process.env.FARO_ENABLED !== 'false';
   const muxEnabled = process.env.MUX_ENABLED === 'true';
   const muxEnvKey = process.env.MUX_ENV_KEY ?? '';
 
@@ -107,6 +108,7 @@ export default defineConfig(({ mode }) => {
       __SDK_NPM_PACKAGE__: JSON.stringify(sdkNpmPackage),
       __APP_VERSION__: JSON.stringify(APP_VERSION),
       __VZB_ENABLED__: JSON.stringify(vzbEnabled),
+      __FARO_ENABLED__: JSON.stringify(faroEnabled),
       __MUX_ENABLED__: JSON.stringify(muxEnabled),
       __MUX_ENV_KEY__: JSON.stringify(muxEnvKey),
       __PERF_HOOKS__: JSON.stringify(process.env.PERF_HOOKS === 'true'),

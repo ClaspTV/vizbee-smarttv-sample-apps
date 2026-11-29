@@ -37,11 +37,14 @@ export function startApp(root: HTMLElement, router: Router): void {
   // SDK init stays off the launch critical path: render the first page, then
   // kick off the Vizbee + HomeSSO SDK loads after the first paint.
   const initSdksAfterPaint = (): void => {
-    // Vizbee only makes sense on the real TV platforms; desktop is for local dev.
-    // __VZB_ENABLED__ is false in the perf "without Vizbee" baseline build.
+    // __VZB_ENABLED__ is false in the perf "without Vizbee" build: a vanilla app
+    // with neither the continuity SDK nor the HomeSSO SDK.
     if (!__VZB_ENABLED__) {
       log.info('Vizbee disabled for this build (__VZB_ENABLED__=false)');
-    } else if (services().platform.name === 'desktop') {
+      return;
+    }
+    // Vizbee only makes sense on the real TV platforms; desktop is for local dev.
+    if (services().platform.name === 'desktop') {
       log.info('Vizbee skipped on desktop platform');
     } else {
       services().vizbee.init(services().config.get().vizbeeAppId);

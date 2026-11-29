@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { INTERVAL_MS, MARKER_TIMEOUT_MS, MEM_WINDOW_MS } from './constants.js';
 import { p95 } from './report.js';
+import { verifyRuntime } from './variant.js';
 
 /**
  * Long run: one served build per case, a long home page, then several long
@@ -304,6 +305,7 @@ export async function runLongCase({ dev, url, case_, o, log, writeSample, onProg
   );
   log(`  RESULT ${case_.label}, home page ${o.idle}s: ${phaseLine(r.home)}`);
   onProgress(r);
+  await verifyRuntime(cdp, case_.withVizbee);
 
   for (let n = 1; n <= o.plays; n++) {
     /** @type {string[]} */

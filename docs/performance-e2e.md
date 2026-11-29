@@ -20,9 +20,14 @@ Runs on bare Node 22 — no install needed except for `npm run check` (type-chec
 
 The app is built three ways by env-driven Vite defines — the repo is never patched:
 
-- **without Vizbee**: `VZB_ENABLED=false` → `__VZB_ENABLED__` gates continuity init
-  off in `src/app/App.ts`. The SDK chunk is present but never fetched or executed:
-  a clean *runtime* baseline. Grafana + HomeSSO stay on in every case, so they cancel.
+- **without Vizbee**: `VZB_ENABLED=false` → the vanilla sample app. No continuity SDK
+  is bundled, and `src/app/App.ts` skips both continuity and HomeSSO init, so neither
+  SDK is fetched or executed.
+- **every perf build**: `FARO_ENABLED=false` removes Grafana Faro from the bundle.
+- **checks**: `perf/lib/variant.js` verifies each built bundle (one SDK for "with",
+  none for "without", no Faro) and, on the TV after each home phase, that the SDK and
+  HomeSSO are loaded only in "with" cases. A mismatch fails the case. Runs before the
+  `perf-harness-v1` tag are not comparable (their baseline carried the Samsung SDK).
 - **with Vizbee**: `VIZBEE_SDK_NPM_PACKAGE=@vizbeetv/sdk/<plat>-el/<es5|es6>` → the
   elementless SDK is bundled and loaded.
 - **sender**: same build as no-sender; differs only by a phone being connected

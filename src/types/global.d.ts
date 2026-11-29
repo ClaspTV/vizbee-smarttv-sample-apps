@@ -54,6 +54,9 @@ declare global {
   // Whether Vizbee continuity init runs; false in the perf "without Vizbee" build.
   const __VZB_ENABLED__: boolean;
 
+  // Whether Grafana Faro runs; false in every perf build (FARO_ENABLED=false).
+  const __FARO_ENABLED__: boolean;
+
   // Whether Mux Data monitoring runs; true only in the perf "with Mux" build.
   const __MUX_ENABLED__: boolean;
 

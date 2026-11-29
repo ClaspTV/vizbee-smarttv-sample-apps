@@ -248,7 +248,7 @@ export function renderSettingsPage(root: HTMLElement): () => void {
   const main = document.createElement('div');
   main.className = 'settings-main';
   main.appendChild(section);
-  main.appendChild(ssoSection);
+  if (__VZB_ENABLED__) main.appendChild(ssoSection);
 
   const body = document.createElement('div');
   body.className = 'settings-body';

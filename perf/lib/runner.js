@@ -3,6 +3,7 @@
 
 import { sampleFor, captureWebVitals } from './metrics.js';
 import { INTERVAL_MS, HOME_MS, PLAYBACK_MS, MARKER_TIMEOUT_MS } from './constants.js';
+import { verifyRuntime } from './variant.js';
 
 /**
  * @typedef {import('./metrics.js').Sample} Sample
@@ -168,6 +169,9 @@ export async function runCase({
     await dev.navigate(url);
     await launched;
     const home = await samplePhase('home', homeMs, run, video.id);
+    // After the home window (never inside it): by now the SDK has had its full
+    // post-paint init, so a wrong variant on the TV is caught before it is reported.
+    await verifyRuntime(cdp, case_.withVizbee);
 
     // Web vitals of the launched page (null where the browser emits no entry).
     const vitals = await captureWebVitals(cdp);
